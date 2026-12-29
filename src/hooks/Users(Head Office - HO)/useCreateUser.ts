@@ -9,6 +9,8 @@ export interface CreateUserRequest {
   password: string;
   role: 'HO' | 'BR' | 'admin';
   branchId?: string;
+  branchIds?: string[];
+  permissions?: string[] | null;
 }
 
 export interface CreateUserResponse {

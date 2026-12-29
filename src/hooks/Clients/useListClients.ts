@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import axiosInstance from '../../instance/axiosInstance';
+import type { Gender, LoanType } from '../../utils/loanTypes';
 
 export interface Client {
   _id: string;
@@ -26,6 +27,11 @@ export interface Client {
   status?: 'active' | 'inactive';
   clientCategory?: 'loan_only' | 'savings_only' | 'loan_and_savings';
   disbursementDate?: string | null;
+  clientAddress?: string;
+  guarantorAddress?: string;
+  gender?: Gender | null;
+  loanType?: LoanType | null;
+  dueDate?: string | null;
   branch?: {
     _id: string;
     name: string;

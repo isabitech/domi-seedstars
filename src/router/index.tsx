@@ -2,8 +2,17 @@ import { createBrowserRouter, Navigate } from 'react-router-dom';
 import { LoginPage } from '../pages/auth/LoginPage';
 import { RegisterPage } from '../pages/auth/RegisterPage';
 import { ProtectedRoute } from '../guards/ProtectedRoute';
+import { AdminGuard } from '../guards/AdminGuard';
+import { AjoClientsPage } from '../pages/ajo/AjoClientsPage';
+import { RecycleBinPage } from '../pages/recycle-bin/RecycleBinPage';
+import { AjoWithdrawalsPage } from '../pages/ajo-withdrawals/AjoWithdrawalsPage';
+import { AjoWithdrawalFormPage } from '../pages/ajo-withdrawals/AjoWithdrawalFormPage';
+import { AjoWithdrawalDetailsPage } from '../pages/ajo-withdrawals/AjoWithdrawalDetailsPage';
+import { LoansPage } from '../pages/loans/LoansPage';
+import { LoanFormPage } from '../pages/loans/LoanFormPage';
+import { LoanDetailsPage } from '../pages/loans/LoanDetailsPage';
 import { AppLayout } from '../components/layout/AppLayout';
-import { HeadOfficeDashboard } from '../pages/dashboard/HeadOfficeDashboard';
+import { DashboardIndex } from '../pages/dashboard/DashboardIndex';
 import { BranchDashboard } from '../pages/dashboard/BranchDashboard';
 import { CombinedCashbookPage } from '../pages/cashbook/CombinedCashbookPage';
 import { PredictionsPage } from '../pages/predictions/PredictionsPage';
@@ -60,7 +69,7 @@ export const router = createBrowserRouter([
         children: [
           {
             index: true,
-            element: <HeadOfficeDashboard />,
+            element: <DashboardIndex />,
           },
           {
             path: 'branch',
@@ -108,6 +117,10 @@ export const router = createBrowserRouter([
       },
       {
         path: 'branch-disbursement-roll',
+        element: <Navigate to="/app/disbursement-roll" replace />,
+      },
+      {
+        path: 'disbursement-roll',
         element: <DisbursementRollPage />,
       },
       {
@@ -147,12 +160,62 @@ export const router = createBrowserRouter([
         element: <BranchClientsPage />,
       },
       {
+        path: 'ajo-clients',
+        element: <AjoClientsPage />,
+      },
+      {
+        path: 'loans',
+        children: [
+          {
+            index: true,
+            element: <LoansPage />,
+          },
+          {
+            path: 'new',
+            element: <LoanFormPage />,
+          },
+          {
+            path: ':id',
+            element: <LoanDetailsPage />,
+          },
+          {
+            path: ':id/edit',
+            element: <LoanFormPage />,
+          },
+        ],
+      },
+      {
+        path: 'ajo-withdrawals',
+        children: [
+          {
+            index: true,
+            element: <AjoWithdrawalsPage />,
+          },
+          {
+            path: 'new',
+            element: <AjoWithdrawalFormPage />,
+          },
+          {
+            path: ':id',
+            element: <AjoWithdrawalDetailsPage />,
+          },
+          {
+            path: ':id/edit',
+            element: <AjoWithdrawalFormPage />,
+          },
+        ],
+      },
+      {
+        path: 'recycle-bin',
+        element: <RecycleBinPage />,
+      },
+      {
         path: 'staff-information',
         element: <StaffInformationPage />,
       },
       {
         path: 'investor-information',
-        element: <InvestorInformationPage />,
+        element: <AdminGuard><InvestorInformationPage /></AdminGuard>,
       },
       {
         path: 'reports',

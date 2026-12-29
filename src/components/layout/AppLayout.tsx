@@ -4,6 +4,7 @@ import type { MenuProps } from 'antd';
 import { Outlet, useNavigate, useLocation } from 'react-router-dom';
 import { 
   DashboardOutlined,
+  DeleteOutlined,
   BankOutlined,
   FileTextOutlined,
   SettingOutlined,
@@ -12,12 +13,16 @@ import {
   HomeOutlined,
   RiseOutlined,
   DollarOutlined,
+  FileDoneOutlined,
   CalendarOutlined,
   MenuOutlined,
-  TeamOutlined
+  TeamOutlined,
+  WalletOutlined
 } from '@ant-design/icons';
 import { useGetMe } from '../../hooks/Auth/useGetMe';
 import { useLogout } from '../../hooks/Auth/useLogout';
+import { BranchSwitcher } from './BranchSwitcher';
+import { NotificationBell } from './NotificationBell';
 
 const { Header, Sider, Content } = Layout;
 const { Title, Text } = Typography;
@@ -79,7 +84,11 @@ export const AppLayout: React.FC = () => {
     if (path.includes('/bank-statements')) return 'bank-statements';
     if (path.includes('/branch-savings-register')) return 'savings-register';
     if (path.includes('/branch-loan-register')) return 'loan-register';
-    if (path.includes('/branch-disbursement-roll')) return 'disbursement-roll';
+    if (path.includes('/disbursement-roll')) return 'disbursement-roll';
+    if (path.includes('/loans')) return 'loans';
+    if (path.includes('/ajo-withdrawals')) return 'ajo-withdrawals';
+    if (path.includes('/ajo-clients')) return 'ajo-clients';
+    if (path.includes('/recycle-bin')) return 'recycle-bin';
     if (path.includes('/clients')) return 'clients';
     if (path.includes('/staff-information')) return 'staff-information';
     if (path.includes('/investor-information')) return 'investor-information';
@@ -129,24 +138,48 @@ export const AppLayout: React.FC = () => {
           label: 'Branch Management',
           onClick: () => navigate('/app/branches'),
         },
-        {
+        ...(user.permissions?.includes('staff:manage') ? [{
           key: 'staff-information',
           icon: <TeamOutlined />,
           label: 'Staff Information',
           onClick: () => navigate('/app/staff-information'),
-        },
-        {
+        }] : []),
+        ...(user.isAdmin ? [{
           key: 'investor-information',
           icon: <TeamOutlined />,
           label: 'Investor Information',
           onClick: () => navigate('/app/investor-information'),
-        },
+        }] : []),
         {
           key: 'clients',
           icon: <TeamOutlined />,
           label: 'Client Management',
           onClick: () => navigate('/app/clients'),
         },
+        ...(user?.permissions?.includes('loans:view') ? [{
+          key: 'loans',
+          icon: <FileDoneOutlined />,
+          label: 'Loan Processing',
+          onClick: () => navigate('/app/loans'),
+        }] : []),
+        ...(user?.permissions?.includes('loans:view') ? [{
+          key: 'disbursement-roll',
+          icon: <FileTextOutlined />,
+          label: 'Disbursement Roll',
+          onClick: () => navigate('/app/disbursement-roll'),
+        }] : []),
+        {
+          key: 'ajo-clients',
+          icon: <TeamOutlined />,
+          label: 'Ajo Client Information',
+          onClick: () => navigate('/app/ajo-clients'),
+        },
+        ...(user?.permissions?.includes('ajo-withdrawals:view') ? [{
+          key: 'ajo-withdrawals',
+          icon: <WalletOutlined />,
+          label: 'Ajo Withdrawal',
+          onClick: () => navigate('/app/ajo-withdrawals'),
+        }] : []),
         {
           key: 'ho-operations',
           icon: <HomeOutlined />,
@@ -164,6 +197,12 @@ export const AppLayout: React.FC = () => {
           icon: <FileTextOutlined />,
           label: 'Abiye Report',
           onClick: () => navigate('/app/ho-abiye-report'),
+        },
+        {
+          key: 'recycle-bin',
+          icon: <DeleteOutlined />,
+          label: 'Recycle Bin',
+          onClick: () => navigate('/app/recycle-bin'),
         },
         
         // {
@@ -219,6 +258,24 @@ export const AppLayout: React.FC = () => {
           label: 'Client Information',
           onClick: () => navigate('/app/clients'),
         },
+        ...(user?.permissions?.includes('loans:view') ? [{
+          key: 'loans',
+          icon: <FileDoneOutlined />,
+          label: 'Loan Processing',
+          onClick: () => navigate('/app/loans'),
+        }] : []),
+        {
+          key: 'ajo-clients',
+          icon: <TeamOutlined />,
+          label: 'Ajo Client Information',
+          onClick: () => navigate('/app/ajo-clients'),
+        },
+        ...(user?.permissions?.includes('ajo-withdrawals:view') ? [{
+          key: 'ajo-withdrawals',
+          icon: <WalletOutlined />,
+          label: 'Ajo Withdrawal',
+          onClick: () => navigate('/app/ajo-withdrawals'),
+        }] : []),
         {
           key: 'savings-register',
           icon: <FileTextOutlined />,
@@ -231,17 +288,23 @@ export const AppLayout: React.FC = () => {
           label: 'Loan Register',
           onClick: () => navigate('/app/branch-loan-register'),
         },
-        {
+        ...(user?.permissions?.includes('loans:view') ? [{
           key: 'disbursement-roll',
           icon: <FileTextOutlined />,
           label: 'Disbursement Roll',
-          onClick: () => navigate('/app/branch-disbursement-roll'),
-        },
+          onClick: () => navigate('/app/disbursement-roll'),
+        }] : []),
         {
           key: 'branch-abiye-report',
           icon: <FileTextOutlined />,
           label: 'Abiye Report',
           onClick: () => navigate('/app/branch-abiye-report'),
+        },
+        {
+          key: 'recycle-bin',
+          icon: <DeleteOutlined />,
+          label: 'Recycle Bin',
+          onClick: () => navigate('/app/recycle-bin'),
         },
       ];
     }
@@ -262,10 +325,12 @@ export const AppLayout: React.FC = () => {
       '/app/predictions': 'Predictions',
       '/app/online-cih': 'Online CIH',
       '/app/clients': user?.role === 'HO' ? 'Client Management' : 'Client Information',
+      '/app/ajo-clients': 'Ajo Client Information',
+      '/app/recycle-bin': 'Recycle Bin',
       '/app/bank-statements': 'Bank Statements',
       '/app/branch-savings-register': 'Savings Register',
       '/app/branch-loan-register': 'Loan Register',
-      '/app/branch-disbursement-roll': 'Disbursement Roll',
+      '/app/disbursement-roll': 'Disbursement Roll',
       '/app/branch-abiye-report': 'Abiye Report',
       '/app/ho-abiye-report': 'Abiye Report - HO Dashboard',
       '/app/reports': 'Reports & Analytics',
@@ -276,6 +341,9 @@ export const AppLayout: React.FC = () => {
     if (path.includes('/branches/') && path.includes('/clients')) {
       return 'Branch Clients';
     }
+
+    if (path.startsWith('/app/loans')) return 'Loan Processing';
+    if (path.startsWith('/app/ajo-withdrawals')) return 'Ajo Withdrawal';
 
     return titles[path] || 'Dashboard';
   };
@@ -421,11 +489,13 @@ export const AppLayout: React.FC = () => {
               />
             )}
             <Title level={isMobile ? 4 : 3} style={{ margin: 0 }}>
-              {isMobile ? `${user?.branchName || 'Branch'} Branch` : getPageTitle()}
+              {isMobile ? (user?.role === 'HO' ? 'Head Office' : `${user?.branchName || 'Branch'} Branch`) : getPageTitle()}
             </Title>
           </div>
           
           <Space size={isMobile ? 'small' : 'middle'}>
+            <BranchSwitcher />
+            <NotificationBell />
             {!isMobile && <Avatar icon={<UserOutlined />} />}
             {!isMobile && (
               <Space direction="vertical" size={0}>
