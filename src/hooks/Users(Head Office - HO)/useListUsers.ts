@@ -33,10 +33,11 @@ const getUsers = async (params: ListUsersParams): Promise<ListUsersResponse> => 
   return data;
 };
 
-export const useListUsers = (params: ListUsersParams = {}) => {
+export const useListUsers = (params: ListUsersParams = {}, enabled = true) => {
   return useQuery({
     queryKey: ['users', 'list', params],
     queryFn: () => getUsers(params),
     staleTime: 5 * 60 * 1000, // 5 minutes
+    enabled,
   });
 };

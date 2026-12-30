@@ -8,6 +8,11 @@ export interface UpdateUserRequest {
   status?: 'active' | 'inactive';
   username?: string;
   branchId?: string;
+  branchIds?: string[];
+  permissions?: string[] | null;
+  name?: string;
+  password?: string;
+  role?: 'HO' | 'BR' | 'admin';
 }
 
 export interface UpdateUserResponse {

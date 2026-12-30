@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import axiosInstance from '../../instance/axiosInstance';
 import type { Client } from './useListClients';
+import type { Gender, LoanType } from '../../utils/loanTypes';
 
 export interface CreateClientRequest {
   union: string;
@@ -16,6 +17,11 @@ export interface CreateClientRequest {
   status?: 'active' | 'inactive';
   clientCategory?: 'loan_only' | 'savings_only' | 'loan_and_savings';
   disbursementDate?: string;
+  clientAddress?: string;
+  guarantorAddress?: string;
+  gender?: Gender | null;
+  loanType?: LoanType | null;
+  dueDate?: string | null;
   branchId?: string;
 }
 

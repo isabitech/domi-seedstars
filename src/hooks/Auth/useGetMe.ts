@@ -15,10 +15,16 @@ export interface User {
   name?: string
   username: string
   email: string
+  /** The view to show: 'BR' while working inside a branch, 'HO' at Head Office. */
   role: 'HO' | 'BR' | 'admin'
+  /** The real account type, whatever branch is open. */
+  accountRole?: 'HO' | 'BR' | 'admin'
+  isAdmin?: boolean
+  inBranchWorkspace?: boolean
+  branches?: { _id: string; name: string; code: string }[]
   branchId: string
   branchName: string
-  permissions: string[]
+  permissions?: string[] | null
   lastLogin: string
   isFirstLogin: boolean
   status?: 'active' | 'inactive'

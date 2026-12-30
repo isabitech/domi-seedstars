@@ -11,7 +11,10 @@ import { useListUsers } from '../../hooks/Users(Head Office - HO)/useListUsers';
 import { useCreateUser } from '../../hooks/Users(Head Office - HO)/useCreateUser';
 import { useUpdateUser } from '../../hooks/Users(Head Office - HO)/useUpdateUser';
 import { useDeleteUser } from '../../hooks/Users(Head Office - HO)/useDeleteUser';
-import type { User } from '../../hooks/Auth/useGetMe';
+import { useGetMe, type User } from '../../hooks/Auth/useGetMe';
+import { useGetPermissionCatalog } from '../../hooks/Users(Head Office - HO)/useGetPermissionCatalog';
+import { UserAccessFields } from '../../components/users/UserAccessFields';
+import { switchBranch } from '../../utils/activeBranch';
 import { queryClient } from '../../lib/queryClient';
 import Password from 'antd/es/input/Password';
 import { useNavigate } from 'react-router-dom';
@@ -41,11 +44,16 @@ interface UserFormData {
   email: string;
   password: string;
   role: 'HO' | 'BR' | 'admin';
-  branchId?: string;
+  branchIds?: string[];
+  permissions?: string[];
+  status?: 'active' | 'inactive';
 }
 
 export const BranchManagementPage: React.FC = () => {
   const navigate = useNavigate();
+  const { data: currentUser } = useGetMe();
+  const isAdmin = !!currentUser?.data?.isAdmin;
+  const { data: permissionCatalog = [] } = useGetPermissionCatalog(isAdmin);
   const [isModalVisible, setIsModalVisible] = useState(false);
   const [editingBranch, setEditingBranch] = useState<Branch | null>(null);
   const [form] = Form.useForm<BranchFormData>();
@@ -85,7 +93,7 @@ export const BranchManagementPage: React.FC = () => {
   const { data: usersData, isLoading: isLoadingUsers } = useListUsers({
     page: userPagination.current,
     limit: userPagination.pageSize,
-  });
+  }, isAdmin);
   const createUserMutation = useCreateUser();
   const updateUserMutation = useUpdateUser();
   const deleteUserMutation = useDeleteUser();
@@ -183,6 +191,9 @@ export const BranchManagementPage: React.FC = () => {
   };
 
   // User management functions
+  const assignedBranches = (user: User) =>
+    user.branches?.length ? user.branches : (user.branch ? [user.branch] : []);
+
   const handleAddUser = () => {
     setEditingUser(null);
     userForm.resetFields();
@@ -196,7 +207,15 @@ export const BranchManagementPage: React.FC = () => {
       username: user.username,
       email: user.email,
       role: user.role,
-      branchId: user.branchId || '',
+      branchIds: assignedBranches(user).map((branch) => branch._id),
+      // No saved list means every responsibility of the account type.
+      // Left unset while the list is unavailable so that saving cannot remove responsibilities.
+      permissions: user.permissions ?? (permissionCatalog.length
+        ? permissionCatalog
+            .filter((item) => !item.optIn && (user.role === 'HO' || item.scope === 'BR'))
+            .map((item) => item.key)
+        : undefined),
+      status: user.status === 'inactive' ? 'inactive' : 'active',
       password: '' // Don't pre-fill password for security
     });
     setIsUserModalVisible(true);
@@ -224,18 +243,11 @@ export const BranchManagementPage: React.FC = () => {
   const handleUserSubmit = async (values: UserFormData) => {
     try {
       if (editingUser) {
-        // Update existing user (exclude password if empty)
-        const updateData: any = {
-          email: values.email,
-          username: values.username,
-          branchId: values.branchId,
-          password: values.password,
-          name: values.name,
-        };
-        
+        // Update existing user (password only when a new one was typed)
         await updateUserMutation.mutateAsync({
-          id: editingUser._id,
-          ...updateData
+          id: editingUser._id!,
+          ...values,
+          password: values.password || undefined,
         });
         
         toast.success('User updated successfully');
@@ -285,8 +297,8 @@ export const BranchManagementPage: React.FC = () => {
       dataIndex: 'role',
       key: 'role',
       render: (role: string) => (
-        <Tag color={role === 'HO' ? 'purple' : 'blue'}>
-          {role === 'HO' ? 'Head Office' : 'Branch'}
+        <Tag color={role === 'admin' ? 'gold' : role === 'HO' ? 'purple' : 'blue'}>
+          {role === 'admin' ? 'Head Office Admin' : role === 'HO' ? 'Head Office User' : 'Branch User'}
         </Tag>
       )
     },
@@ -295,8 +307,10 @@ export const BranchManagementPage: React.FC = () => {
       dataIndex: 'branchName',
       key: 'branchName',
       render: (_,record: User) => {
-        if (record?.role === 'HO') return <Tag color="purple">N/A</Tag>;
-        return record.branch?.name || 'Unassigned';
+        if (record?.role !== 'BR') return <Tag color="purple">All branches</Tag>;
+        const assigned = assignedBranches(record);
+        if (!assigned.length) return 'Unassigned';
+        return <Space size={4} wrap>{assigned.map((branch) => <Tag key={branch._id}>{branch.name}</Tag>)}</Space>;
       }
     },
     {
@@ -333,7 +347,7 @@ export const BranchManagementPage: React.FC = () => {
           {
             key: 'delete',
             label: (
-              <span onClick={() => handleDeleteUser(record.id)} style={{ color: '#ff4d4f' }}>
+              <span onClick={() => handleDeleteUser(record._id!)} style={{ color: '#ff4d4f' }}>
                 <DeleteOutlined style={{ marginRight: 8 }} />
                 Delete
               </span>
@@ -414,6 +428,15 @@ export const BranchManagementPage: React.FC = () => {
       render: (_, record: Branch) => {
         const items = [
           {
+            key: 'enter-branch',
+            label: (
+              <span onClick={() => switchBranch(record._id)}>
+                <BankOutlined style={{ marginRight: 8 }} />
+                Enter Branch
+              </span>
+            ),
+          },
+          {
             key: 'view-clients',
             label: (
               <span onClick={() => navigate(`/app/branches/${record._id}/clients`)}>
@@ -431,7 +454,7 @@ export const BranchManagementPage: React.FC = () => {
               </span>
             ),
           },
-          {
+          ...(isAdmin ? [{
             key: 'delete',
             label: (
               <span onClick={() => handleDeleteBranch(record._id)} style={{ color: '#ff4d4f' }}>
@@ -439,7 +462,7 @@ export const BranchManagementPage: React.FC = () => {
                 Delete
               </span>
             ),
-          },
+          }] : []),
         ];
         
         return (
@@ -495,13 +518,15 @@ export const BranchManagementPage: React.FC = () => {
                   children: (
                     <div>
                       <div style={{ marginBottom: 16, display: 'flex', justifyContent: 'flex-end' }}>
-                        <Button
-                          type="primary"
-                          icon={<PlusOutlined />}
-                          onClick={handleAddBranch}
-                        >
-                          Add New Branch
-                        </Button>
+                        {isAdmin && (
+                          <Button
+                            type="primary"
+                            icon={<PlusOutlined />}
+                            onClick={handleAddBranch}
+                          >
+                            Add New Branch
+                          </Button>
+                        )}
                       </div>
                       
                       {isLoadingBranches ? (
@@ -544,7 +569,7 @@ export const BranchManagementPage: React.FC = () => {
                     </div>
                   ),
                 },
-                {
+                ...(isAdmin ? [{
                   key: 'users',
                   label: (
                     <span>
@@ -580,7 +605,7 @@ export const BranchManagementPage: React.FC = () => {
                           <Table
                             columns={userColumns}
                             dataSource={users}
-                            rowKey="id"
+                            rowKey="_id"
                             loading={isLoadingUsers}
                             scroll={window.innerWidth <= 768 ? { x: 900 } : undefined}
                             pagination={{
@@ -603,7 +628,7 @@ export const BranchManagementPage: React.FC = () => {
                       )}
                     </div>
                   ),
-                },
+                }] : []),
               ]}
             />
           </Card>
@@ -742,7 +767,7 @@ export const BranchManagementPage: React.FC = () => {
                   name="managerPassword"
                   rules={[
                     { required: true, message: 'Please enter manager password' },
-                    { min: 6, message: 'Password must be at least 6 characters' }
+                    { min: 8, message: 'Password must be at least 8 characters' }
                   ]}
                 >
                   <Input.Password placeholder="Enter manager password" />
@@ -850,47 +875,20 @@ export const BranchManagementPage: React.FC = () => {
                 <Input placeholder="Enter email address" />
               </Form.Item>
             </Col>
-            <Col span={12}>
-              <Form.Item
-                label="Role"
-                name="role"
-                rules={[{ required: true, message: 'Please select role' }]}
-              >
-                <Select placeholder="Select user role">
-                  {/* <Select.Option value="HO">Head Office</Select.Option> */}
-                  <Select.Option value="BR">Branch User</Select.Option>
-                </Select>
-              </Form.Item>
-            </Col>
           </Row>
 
-          <Form.Item
-            noStyle
-            shouldUpdate={(prevValues, currentValues) => prevValues.role !== currentValues.role}
-          >
-            {({ getFieldValue }) => {
-              const role = getFieldValue('role');
-              if (role === 'BR') {
-                return (
-                  <Form.Item
-                    label="Branch"
-                    name="branchId"
-                    rules={[{ required: true, message: 'Please select a branch' }]}
-                  >
-                    <Select placeholder="Select branch">
-                      {allBranches.map((branch) => (
-                        <Select.Option key={branch._id} value={branch._id}>
-                          {branch.name} ({branch.code})
-                        </Select.Option>
-                      ))}
-                    </Select>
-                  </Form.Item>
-                );
-              }
-              return null;
-            }}
-          </Form.Item>
-          
+          <UserAccessFields form={userForm} branches={allBranches} />
+
+          {editingUser && (
+            <Form.Item label="Account Status" name="status">
+              <Select
+                options={[
+                  { value: 'active', label: 'Active' },
+                  { value: 'inactive', label: 'Inactive (cannot log in)' },
+                ]}
+              />
+            </Form.Item>
+          )}
 
           {!editingUser && (
             <Form.Item
@@ -898,7 +896,7 @@ export const BranchManagementPage: React.FC = () => {
               name="password"
               rules={[
                 { required: true, message: 'Please enter password' },
-                { min: 6, message: 'Password must be at least 6 characters' }
+                { min: 8, message: 'Password must be at least 8 characters' }
               ]}
             >
               <Input.Password placeholder="Enter password" />
@@ -914,7 +912,7 @@ export const BranchManagementPage: React.FC = () => {
                 label="New Password (Optional)"
                 name="password"
                 rules={[
-                  { min: 6, message: 'Password must be at least 6 characters' }
+                  { min: 8, message: 'Password must be at least 8 characters' }
                 ]}
               >
                 <Input.Password placeholder="Enter new password (optional)" />

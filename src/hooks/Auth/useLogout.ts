@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import axiosInstance from '../../instance/axiosInstance';
+import { clearActiveBranch } from '../../utils/activeBranch';
 import { ACCESS_TOKEN_KEYWORD, USER_INFORMATION } from '../../utils/constants';
 
 export interface LogoutResponse {
@@ -21,6 +22,7 @@ export const useLogout = () => {
       // Clear session storage
       sessionStorage.removeItem(ACCESS_TOKEN_KEYWORD);
       sessionStorage.removeItem(USER_INFORMATION);
+      clearActiveBranch();
       
       // Clear all queries
       queryClient.clear();

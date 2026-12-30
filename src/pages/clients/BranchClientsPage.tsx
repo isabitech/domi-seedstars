@@ -24,7 +24,10 @@ import { useListClients, type Client } from '../../hooks/Clients/useListClients'
 import { useListBranches } from '../../hooks/Branches/useListBranches';
 import { useCreateClient } from '../../hooks/Clients/useCreateClient';
 import { useUpdateClient } from '../../hooks/Clients/useUpdateClient';
+import { useGetClientStats } from '../../hooks/Clients/useGetClientStats';
 import { useDeleteClient } from '../../hooks/Clients/useDeleteClient';
+import { ClientStatistics } from '../../components/clients/ClientStatistics';
+import { GENDER_OPTIONS, LOAN_TYPE_OPTIONS, genderLabel, loanTypeLabel, type Gender, type LoanType } from '../../utils/loanTypes';
 
 const { Title, Text } = Typography;
 
@@ -42,7 +45,16 @@ interface ClientFormValues {
   status?: 'active' | 'inactive';
   clientCategory?: 'loan_only' | 'savings_only' | 'loan_and_savings';
   disbursementDate?: string;
+  clientAddress?: string;
+  guarantorAddress?: string;
+  gender?: Gender | null;
+  loanType?: LoanType | null;
+  dueDate?: string | null;
 }
+
+// <input type="date"> only accepts YYYY-MM-DD
+const toDateInput = (value?: string | null) => (value ? value.slice(0, 10) : '');
+const formatDate = (value?: string | null) => (value ? new Date(value).toLocaleDateString() : '-');
 
 const getClientName = (client: Client) => client.clientName || client.fullName || `${client.firstName || ''} ${client.lastName || ''}`.trim();
 const getClientPhone = (client: Client) => client.clientPhone || client.phone || '';
@@ -52,11 +64,11 @@ export const BranchClientsPage: React.FC = () => {
   const { data: currentUser } = useGetMe();
 
   const isHO = currentUser?.data?.role === 'HO';
-  const [selectedBranchId, setSelectedBranchId] = useState<string>('all');
+  const [selectedBranchId, setSelectedBranchId] = useState<string>(routeBranchId || 'all');
   const effectiveBranchId = isHO
     ? (selectedBranchId === 'all' ? undefined : selectedBranchId)
     : (routeBranchId || currentUser?.data?.branchId);
-  const canManageClients = !isHO;
+  const canManageClients = !isHO && !!currentUser?.data?.permissions?.includes('clients:manage');
 
   const [search, setSearch] = useState('');
   const [pagination, setPagination] = useState({ current: 1, pageSize: 10 });
@@ -91,26 +103,13 @@ export const BranchClientsPage: React.FC = () => {
   );
   const total = clientsData?.data?.total || 0;
   const branches = useMemo(() => branchesData?.data?.branches || [], [branchesData?.data?.branches]);
-  const activeClientsCount = useMemo(
-    () => clients.filter((client) => (client.status || 'active') === 'active').length,
-    [clients],
-  );
-  const inactiveClientsCount = useMemo(
-    () => clients.filter((client) => client.status === 'inactive').length,
-    [clients],
-  );
-  const savingsOnlyClientsCount = useMemo(
-    () => clients.filter((client) => client.clientCategory === 'savings_only').length,
-    [clients],
-  );
-  const loanOnlyClientsCount = useMemo(
-    () => clients.filter((client) => client.clientCategory === 'loan_only').length,
-    [clients],
-  );
-  const loanAndSavingsClientsCount = useMemo(
-    () => clients.filter((client) => client.clientCategory === 'loan_and_savings').length,
-    [clients],
-  );
+  // Counted by the server over all clients, not just the page shown in the table
+  const { data: clientStats } = useGetClientStats(isHO ? effectiveBranchId : undefined);
+  const activeClientsCount = clientStats?.status.active ?? '-';
+  const inactiveClientsCount = clientStats?.status.inactive ?? '-';
+  const savingsOnlyClientsCount = clientStats?.categories.savings_only ?? '-';
+  const loanOnlyClientsCount = clientStats?.categories.loan_only ?? '-';
+  const loanAndSavingsClientsCount = clientStats?.categories.loan_and_savings ?? '-';
 
   const branchName = useMemo(() => {
     if (isHO && selectedBranchId === 'all') {
@@ -153,7 +152,12 @@ export const BranchClientsPage: React.FC = () => {
       partnerReferrerNickName: client.partnerReferrerNickName,
       status: client.status || 'active',
       clientCategory: client.clientCategory,
-      disbursementDate: client.disbursementDate || '',
+      disbursementDate: toDateInput(client.disbursementDate),
+      clientAddress: client.clientAddress,
+      guarantorAddress: client.guarantorAddress,
+      gender: client.gender,
+      loanType: client.loanType,
+      dueDate: toDateInput(client.dueDate),
     });
     setIsModalOpen(true);
   };
@@ -164,6 +168,9 @@ export const BranchClientsPage: React.FC = () => {
         await updateClient.mutateAsync({
           id: editingClient._id,
           ...values,
+          // null tells the server that the choice was cleared
+          gender: values.gender ?? null,
+          loanType: values.loanType ?? null,
         });
         toast.success('Client updated successfully');
       } else {
@@ -185,7 +192,7 @@ export const BranchClientsPage: React.FC = () => {
   const handleDelete = async (id: string) => {
     try {
       await deleteClient.mutateAsync(id);
-      toast.success('Client deleted successfully');
+      toast.success('Client moved to the Recycle Bin');
     } catch (error) {
       const message = error instanceof Error ? error.message : 'Failed to delete client';
       toast.error(message);
@@ -204,13 +211,18 @@ export const BranchClientsPage: React.FC = () => {
       'CLIENTS NAME': getClientName(client),
       'PHONE NUMBER': getClientPhone(client),
       'NICK NAME': client.clientNickName || '',
+      'GENDER': genderLabel(client.gender),
+      'CLIENT ADDRESS': client.clientAddress || '',
       'GUARANTOR NAME': client.guarantorName || '',
       'GUARANTOR PHONE NUMBER': client.guarantorPhone || '',
       'GUARANTOR NICKNAME': client.guarantorNickName || '',
+      'GUARANTOR ADDRESS': client.guarantorAddress || '',
       'PARTNER/REFEERER NAME': client.partnerReferrerName || '',
       'PARTNER/REFEERER PHONE NUMBER': client.partnerReferrerPhone || '',
       'PARTNER/REFEERER NICKNAME': client.partnerReferrerNickName || '',
       'CLIENT CATEGORY': client.clientCategory ? client.clientCategory.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()) : 'N/A',
+      'LOAN TYPE': loanTypeLabel(client.loanType),
+      'DUE DATE': client.dueDate ? new Date(client.dueDate).toLocaleDateString() : '',
     }));
 
     const worksheet = XLSX.utils.json_to_sheet(rows);
@@ -312,6 +324,34 @@ export const BranchClientsPage: React.FC = () => {
       width: 120,
       render: (_, record) => record.disbursementDate ? new Date(record.disbursementDate).toLocaleDateString() : '-',
     },
+    {
+      title: 'Due Date',
+      key: 'dueDate',
+      width: 120,
+      render: (_, record) => formatDate(record.dueDate),
+    },
+    {
+      title: 'Loan Type',
+      key: 'loanType',
+      render: (_, record) => loanTypeLabel(record.loanType) || '-',
+    },
+    {
+      title: 'Gender',
+      key: 'gender',
+      render: (_, record) => genderLabel(record.gender) || '-',
+    },
+    {
+      title: 'Client Address',
+      key: 'clientAddress',
+      width: 200,
+      render: (_, record) => record.clientAddress || '-',
+    },
+    {
+      title: 'Guarantor Address',
+      key: 'guarantorAddress',
+      width: 200,
+      render: (_, record) => record.guarantorAddress || '-',
+    },
     ...(isHO
       ? [{
           title: 'Branch',
@@ -334,7 +374,7 @@ export const BranchClientsPage: React.FC = () => {
           </Button>
           <Popconfirm
             title="Delete client"
-            description="Are you sure you want to delete this client?"
+            description="The client will be moved to the Recycle Bin, where it can be restored."
             onConfirm={() => handleDelete(record._id)}
             okText="Delete"
             cancelText="Cancel"
@@ -471,6 +511,13 @@ export const BranchClientsPage: React.FC = () => {
           </Col>
         </Row>
 
+        <div>
+          <ClientStatistics
+            branchId={isHO ? effectiveBranchId : undefined}
+            showBranches={isHO && !effectiveBranchId}
+          />
+        </div>
+
         <Card>
           <Table
             columns={columns}
@@ -484,7 +531,7 @@ export const BranchClientsPage: React.FC = () => {
               showSizeChanger: true,
               onChange: (page, pageSize) => setPagination({ current: page, pageSize: pageSize || 10 }),
             }}
-            scroll={window.innerWidth <= 768 ? { x: 1600 } : { x: 1400 }}
+            scroll={window.innerWidth <= 768 ? { x: 2400 } : { x: 2300 }}
           />
         </Card>
       </Space>
@@ -577,6 +624,36 @@ export const BranchClientsPage: React.FC = () => {
 
           <Row gutter={12}>
             <Col span={12}>
+              <Form.Item label="Client Address" name="clientAddress">
+                <Input.TextArea rows={2} placeholder="Enter client address" />
+              </Form.Item>
+            </Col>
+            <Col span={12}>
+              <Form.Item label="Guarantor Address" name="guarantorAddress">
+                <Input.TextArea rows={2} placeholder="Enter guarantor address" />
+              </Form.Item>
+            </Col>
+          </Row>
+
+          <Row gutter={12}>
+            <Col span={12}>
+              <Form.Item
+                label="Gender"
+                name="gender"
+                rules={[{ required: !editingClient, message: 'Gender is required' }]}
+              >
+                <Select allowClear placeholder="Select gender" options={GENDER_OPTIONS} />
+              </Form.Item>
+            </Col>
+            <Col span={12}>
+              <Form.Item label="Loan Type" name="loanType">
+                <Select allowClear placeholder="Select loan type" options={LOAN_TYPE_OPTIONS} />
+              </Form.Item>
+            </Col>
+          </Row>
+
+          <Row gutter={12}>
+            <Col span={12}>
               <Form.Item label="Status" name="status">
                 <Select>
                   <Select.Option value="active">Active</Select.Option>
@@ -595,9 +672,18 @@ export const BranchClientsPage: React.FC = () => {
             </Col>
           </Row>
 
-          <Form.Item label="Disbursement Date" name="disbursementDate">
-            <Input type="date" />
-          </Form.Item>
+          <Row gutter={12}>
+            <Col span={12}>
+              <Form.Item label="Disbursement Date" name="disbursementDate">
+                <Input type="date" />
+              </Form.Item>
+            </Col>
+            <Col span={12}>
+              <Form.Item label="Due Date" name="dueDate">
+                <Input type="date" />
+              </Form.Item>
+            </Col>
+          </Row>
 
           <Form.Item>
             <Space>

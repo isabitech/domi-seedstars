@@ -1,5 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 import axiosInstance from '../../instance/axiosInstance';
+import { clearActiveBranch } from '../../utils/activeBranch';
 import { storeTokenToStorage, storeUserInfoToStorage } from '../../utils/helpers';
 
 export interface LoginRequest {
@@ -32,6 +33,7 @@ export const useLogin = () => {
     mutationFn: loginUser,
     onSuccess: async (data) => {
       try {
+        clearActiveBranch();
         // Store token and user in encrypted session storage
         await storeTokenToStorage(data.data.token);
         await storeUserInfoToStorage(data.data.user);
