@@ -114,8 +114,8 @@ const Details: React.FC<{ withdrawal: Withdrawal }> = ({ withdrawal }) => {
         />
       )}
 
-      {withdrawal.status === 'pending' && onBehalf && withdrawal.submittedByMe && (
-        <Alert type="info" showIcon message="You submitted this application, so another authorised user must give the first approval." />
+      {withdrawal.needsAnotherApprover && (
+        <Alert type="info" showIcon message="You submitted this application, so another authorised user must approve it." />
       )}
 
       <Card size="small" title="Progress">

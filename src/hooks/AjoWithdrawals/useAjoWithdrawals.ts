@@ -44,7 +44,7 @@ export interface Withdrawal extends WithdrawalSnapshot, WithdrawalBase {
   version: number;
   /** What the signed-in user may do now, decided by the server. */
   actions: WithdrawalAction[];
-  submittedByMe: boolean;
+  needsAnotherApprover: boolean;
 }
 
 export type WithdrawalListItem = WithdrawalBase & Pick<WithdrawalSnapshot, 'finance' | 'dates' | 'totalPayable'>

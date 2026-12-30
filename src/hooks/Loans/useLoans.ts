@@ -69,7 +69,7 @@ export interface LoanApplication extends LoanSnapshot {
   version: number;
   /** What the signed-in user may do now, decided by the server. */
   actions: LoanAction[];
-  submittedByMe: boolean;
+  needsAnotherApprover: boolean;
 }
 
 export interface LoanListItem {

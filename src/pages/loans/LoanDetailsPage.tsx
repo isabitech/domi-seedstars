@@ -109,8 +109,8 @@ const Details: React.FC<{ application: LoanApplication }> = ({ application }) =>
           description={`${application.rejectedBy?.name || 'Unknown user'}, ${when(application.rejectedAt)}`}
         />
       )}
-      {status === 'pending' && onBehalf && application.submittedByMe && (
-        <Alert type="info" showIcon message="You submitted this application, so another authorised user must give the first approval." />
+      {application.needsAnotherApprover && (
+        <Alert type="info" showIcon message="You submitted this application, so another authorised user must approve it." />
       )}
 
       <Card size="small" title="Progress">
