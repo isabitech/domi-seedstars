@@ -2,7 +2,7 @@ import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tansta
 import axiosInstance from '../../instance/axiosInstance';
 import type { Gender, LoanType } from '../../utils/loanTypes';
 
-export type LoanStatus = 'awaiting_branch' | 'pending' | 'approved' | 'rejected' | 'successful';
+export type LoanStatus = 'pending' | 'approved' | 'rejected' | 'successful';
 export type LoanAction = 'edit' | 'resubmit' | 'approve' | 'reject' | 'disburse';
 
 export interface LoanFormValues {
@@ -54,6 +54,7 @@ export interface LoanApplication extends LoanSnapshot {
   submittedAt: string;
   branchApprovedBy?: Person;
   branchApprovedAt?: string;
+  branchApprovedOnBehalf?: boolean;
   approvedBy?: Person;
   approvedAt?: string;
   rejectedBy?: Person;
@@ -83,6 +84,9 @@ export interface LoanListItem {
   submittedBy?: Person;
   submittedAt: string;
   rejectionReason?: string;
+  rejectedStage?: 'branch' | 'head_office';
+  branchApprovedAt?: string;
+  branchApprovedOnBehalf?: boolean;
   disbursementDate?: string | null;
 }
 

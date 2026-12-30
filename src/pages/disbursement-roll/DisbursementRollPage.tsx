@@ -9,10 +9,13 @@ import { useGetMe } from '../../hooks/Auth/useGetMe';
 import { useDisbursementRoll, useMonthlyLoans, type Disbursement, type MonthlyBranchTotal } from '../../hooks/Loans/useLoans';
 import { BranchFilter } from '../../components/loans/BranchFilter';
 import { DisbursementTrend } from '../../components/loans/DisbursementTrend';
+import { DownloadButton, DownloadTableButton } from '../../components/downloads/DownloadButton';
+import { LOAN_EXPORT, monthlyRows } from '../../utils/downloads';
 import { money, showDay } from '../../utils/applicationFields';
 import { loanTypeLabel } from '../../utils/loanTypes';
 
 const { Title, Text } = Typography;
+const ROLL_EXPORT = { ...LOAN_EXPORT, title: 'Disbursement Roll' };
 
 const Roll: React.FC<{ isHO: boolean }> = ({ isHO }) => {
   const navigate = useNavigate();
@@ -63,7 +66,12 @@ const Roll: React.FC<{ isHO: boolean }> = ({ isHO }) => {
       title: 'Loan Record',
       key: 'open',
       fixed: 'right',
-      render: (_, row) => <Button size="small" icon={<EyeOutlined />} onClick={() => navigate(`/app/loans/${row._id}`)}>Open</Button>,
+      render: (_, row) => (
+        <Space>
+          <Button size="small" icon={<EyeOutlined />} onClick={() => navigate(`/app/loans/${row._id}`)}>Open</Button>
+          <DownloadButton spec={LOAN_EXPORT} id={row._id} size="small" />
+        </Space>
+      ),
     },
   ];
 
@@ -128,13 +136,21 @@ const Roll: React.FC<{ isHO: boolean }> = ({ isHO }) => {
       <Card
         title={`Disbursements, ${monthName}`}
         extra={(
-          <Input.Search
-            allowClear
-            defaultValue={search}
-            placeholder="Search name, phone or reference"
-            style={{ width: 260 }}
-            onSearch={(value) => setFilter({ search: value.trim() || undefined })}
-          />
+          <Space wrap>
+            <DownloadButton
+              spec={ROLL_EXPORT}
+              label="Download Roll"
+              filters={{ month, branchId, search }}
+              fileName={`${month} ${branchName || ''}`}
+            />
+            <Input.Search
+              allowClear
+              defaultValue={search}
+              placeholder="Search name, phone or reference"
+              style={{ width: 260 }}
+              onSearch={(value) => setFilter({ search: value.trim() || undefined })}
+            />
+          </Space>
         )}
       >
         <Table
@@ -158,7 +174,10 @@ const Roll: React.FC<{ isHO: boolean }> = ({ isHO }) => {
       </Card>
 
       {isHO && !branchId && (
-        <Card title={`Branch Performance, ${monthName}`}>
+        <Card
+          title={`Branch Performance, ${monthName}`}
+          extra={<DownloadTableButton fileName={`Branch Performance ${month}`} rows={totals && monthlyRows(totals)} />}
+        >
           <Table
             size="small"
             rowKey="branchId"

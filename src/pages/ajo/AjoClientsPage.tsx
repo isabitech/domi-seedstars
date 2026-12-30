@@ -1,13 +1,19 @@
 import React, { useState } from 'react';
-import { Button, Card, Col, Descriptions, Drawer, Form, Input, InputNumber, Modal, Popconfirm, Row, Select, Space, Table, Typography } from 'antd';
+import { Button, Card, Col, DatePicker, Descriptions, Drawer, Form, Input, InputNumber, Modal, Row, Select, Space, Table, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { DeleteOutlined, EditOutlined, EyeOutlined, PlusOutlined, ReloadOutlined, TeamOutlined } from '@ant-design/icons';
+import dayjs, { type Dayjs } from 'dayjs';
 import { toast } from 'sonner';
 import { useGetMe } from '../../hooks/Auth/useGetMe';
 import {
   useDeleteAjoClient, useGetAjoClientStats, useListAjoClients, useSaveAjoClient,
   type AjoClient, type AjoClientInput, type AjoClientStats,
 } from '../../hooks/AjoClients/useAjoClients';
+import { useConfirmDelete } from '../../hooks/useConfirmDelete';
+import { DownloadButton, DownloadTableButton } from '../../components/downloads/DownloadButton';
+import { showDay } from '../../utils/applicationFields';
+import { AJO_TYPE_OPTIONS, ajoTypeLabel } from '../../utils/clientFields';
+import { AJO_CLIENT_EXPORT } from '../../utils/downloads';
 import { PhotoInput } from '../../components/photo/PhotoInput';
 import { SecurePhoto } from '../../components/photo/SecurePhoto';
 
@@ -20,6 +26,9 @@ const phoneRules = (label: string) => [
   { pattern: /^[0-9+\-\s()]{7,20}$/, message: 'Enter a valid phone number' },
 ];
 
+/** Clients registered before the joining date was recorded joined, as far as is known, on the day they were registered. */
+const joinedOn = (client: AjoClient) => (client.joiningDate ? showDay(client.joiningDate) : new Date(client.createdAt).toLocaleDateString('en-GB'));
+
 const ClientPhoto: React.FC<{ client: AjoClient; size: number }> = ({ client, size }) => (
   <SecurePhoto url={`/ajo-clients/${client._id}/photo`} photoId={client.photo} size={size} />
 );
@@ -31,6 +40,8 @@ export const AjoClientsPage: React.FC = () => {
   const canManage = !isHO && !!user?.permissions?.includes('ajo-clients:manage');
 
   const [branchId, setBranchId] = useState<string>();
+  const [ajoType, setAjoType] = useState<string>();
+  const confirmDelete = useConfirmDelete();
   const [search, setSearch] = useState('');
   const [page, setPage] = useState({ current: 1, pageSize: 10 });
   const [viewing, setViewing] = useState<AjoClient | null>(null);
@@ -39,7 +50,7 @@ export const AjoClientsPage: React.FC = () => {
   const [form] = Form.useForm<AjoClientInput>();
 
   const { data: list, isLoading, isFetching, refetch } = useListAjoClients({
-    page: page.current, limit: page.pageSize, branchId, search: search || undefined,
+    page: page.current, limit: page.pageSize, branchId, ajoType, search: search || undefined,
   });
   const { data: stats, refetch: refetchStats } = useGetAjoClientStats();
   const save = useSaveAjoClient();
@@ -55,8 +66,15 @@ export const AjoClientsPage: React.FC = () => {
   const openForm = (client: AjoClient | null) => {
     form.resetFields();
     if (client) {
-      const { clientName, phone, residentialAddress, averageContribution, nextOfKinName, nextOfKinPhone, nextOfKinAddress } = client;
-      form.setFieldsValue({ clientName, phone, residentialAddress, averageContribution, nextOfKinName, nextOfKinPhone, nextOfKinAddress });
+      const {
+        clientName, phone, residentialAddress, averageContribution, nextOfKinName, nextOfKinPhone, nextOfKinAddress, ajoType: type, boInCharge, bmInCharge,
+      } = client;
+      form.setFieldsValue({
+        clientName, phone, residentialAddress, averageContribution, nextOfKinName, nextOfKinPhone, nextOfKinAddress, ajoType: type, boInCharge, bmInCharge,
+        joiningDate: client.joiningDate || dayjs(client.createdAt).format('YYYY-MM-DD'),
+      });
+    } else {
+      form.setFieldsValue({ joiningDate: dayjs().format('YYYY-MM-DD') });
     }
     setViewing(null);
     setEditing(client);
@@ -89,7 +107,11 @@ export const AjoClientsPage: React.FC = () => {
     { title: 'Phone Number', dataIndex: 'phone' },
     { title: 'Residential Address', dataIndex: 'residentialAddress' },
     { title: 'Average Contribution', dataIndex: 'averageContribution', align: 'right', render: money },
+    { title: 'Type of Ajo', dataIndex: 'ajoType', render: (value?: string) => ajoTypeLabel(value) || '-' },
+    { title: 'Date Joined', key: 'joined', render: (_, client) => joinedOn(client) },
     { title: 'Next of Kin', dataIndex: 'nextOfKinName' },
+    { title: 'BO in Charge', dataIndex: 'boInCharge', render: (value?: string) => value || '-' },
+    { title: 'BM in Charge', dataIndex: 'bmInCharge', render: (value?: string) => value || '-' },
     ...(isHO ? [{ title: 'Branch', key: 'branch', render: (_: unknown, client: AjoClient) => client.branch?.name || '-' }] : []),
     {
       title: 'Actions',
@@ -97,16 +119,10 @@ export const AjoClientsPage: React.FC = () => {
       render: (_, client) => (
         <Space>
           <Button size="small" icon={<EyeOutlined />} onClick={() => setViewing(client)}>View</Button>
+          <DownloadButton spec={AJO_CLIENT_EXPORT} id={client._id} size="small" />
           {canManage && <Button size="small" icon={<EditOutlined />} onClick={() => openForm(client)}>Edit</Button>}
           {canManage && (
-            <Popconfirm
-              title="Delete Ajo client"
-              description="The client will be moved to the Recycle Bin, where it can be restored."
-              okText="Delete"
-              onConfirm={() => handleDelete(client)}
-            >
-              <Button size="small" danger icon={<DeleteOutlined />}>Delete</Button>
-            </Popconfirm>
+            <Button size="small" danger icon={<DeleteOutlined />} onClick={() => confirmDelete(client.clientName, () => handleDelete(client))}>Delete</Button>
           )}
         </Space>
       ),
@@ -121,7 +137,12 @@ export const AjoClientsPage: React.FC = () => {
       title: '',
       key: 'open',
       align: 'right',
-      render: (_, branch) => <Button size="small" onClick={() => selectBranch(branch.branchId)}>View Clients</Button>,
+      render: (_, branch) => (
+        <Space>
+          <Button size="small" onClick={() => selectBranch(branch.branchId)}>View Clients</Button>
+          <DownloadButton spec={AJO_CLIENT_EXPORT} label="Download Clients" filters={{ branchId: branch.branchId }} fileName={branch.branchName} size="small" />
+        </Space>
+      ),
     },
   ];
 
@@ -183,7 +204,15 @@ export const AjoClientsPage: React.FC = () => {
         </Row>
 
         {isHO && !branchId && (
-          <Card title="Ajo Clients by Branch">
+          <Card
+            title="Ajo Clients by Branch"
+            extra={(
+              <DownloadTableButton
+                fileName="Ajo Clients by Branch"
+                rows={stats?.branches.map((branch) => ({ Branch: branch.branchName, Code: branch.branchCode, 'Registered Ajo Clients': branch.totalClients }))}
+              />
+            )}
+          >
             <Table
               size="small"
               rowKey="branchId"
@@ -195,13 +224,33 @@ export const AjoClientsPage: React.FC = () => {
           </Card>
         )}
 
-        <Card title="Ajo Clients">
+        <Card
+          title="Ajo Clients"
+          extra={(
+            <Space wrap>
+              <Select
+                allowClear
+                placeholder="All types of Ajo"
+                aria-label="Filter by type of Ajo"
+                style={{ width: 180 }}
+                options={AJO_TYPE_OPTIONS}
+                onChange={(value?: string) => { setAjoType(value); setPage((prev) => ({ ...prev, current: 1 })); }}
+              />
+              <DownloadButton
+                spec={AJO_CLIENT_EXPORT}
+                label="Download List"
+                filters={{ branchId, ajoType, search: search || undefined }}
+                fileName={[selectedBranch?.branchName, ajoTypeLabel(ajoType)].filter(Boolean).join(' ')}
+              />
+            </Space>
+          )}
+        >
           <Table
             rowKey="_id"
             columns={columns}
             dataSource={list?.clients}
             loading={isLoading}
-            scroll={{ x: 1100 }}
+            scroll={{ x: 'max-content' }}
             pagination={{
               ...page,
               total: list?.total || 0,
@@ -228,6 +277,11 @@ export const AjoClientsPage: React.FC = () => {
               <Descriptions.Item label="Residential Address">{viewing.residentialAddress}</Descriptions.Item>
               <Descriptions.Item label="Average Contribution">{money(viewing.averageContribution)}</Descriptions.Item>
               <Descriptions.Item label="Branch">{viewing.branch?.name || '-'}</Descriptions.Item>
+              <Descriptions.Item label="Type of Ajo">{ajoTypeLabel(viewing.ajoType) || '-'}</Descriptions.Item>
+              <Descriptions.Item label="Date Joined">{joinedOn(viewing)}</Descriptions.Item>
+              <Descriptions.Item label="BO in Charge">{viewing.boInCharge || '-'}</Descriptions.Item>
+              <Descriptions.Item label="BM in Charge">{viewing.bmInCharge || '-'}</Descriptions.Item>
+              <Descriptions.Item label="Last Updated">{new Date(viewing.updatedAt).toLocaleString()}</Descriptions.Item>
               <Descriptions.Item label="Registered">{new Date(viewing.createdAt).toLocaleString()}</Descriptions.Item>
             </Descriptions>
             <Descriptions title="Next-of-Kin Information" column={1} bordered size="small">
@@ -274,6 +328,28 @@ export const AjoClientsPage: React.FC = () => {
                   parser={(value) => Number((value || '').replace(/,/g, ''))}
                 />
               </Form.Item>
+            </Col>
+            <Col xs={24} sm={12}>
+              <Form.Item label="Type of Ajo" name="ajoType" rules={[{ required: true, message: 'Type of Ajo is required' }]}>
+                <Select placeholder="Select type of Ajo" options={AJO_TYPE_OPTIONS} />
+              </Form.Item>
+            </Col>
+            <Col xs={24} sm={12}>
+              <Form.Item
+                label="Date Joined"
+                name="joiningDate"
+                rules={[{ required: true, message: 'Date joined is required' }]}
+                getValueProps={(value?: string) => ({ value: value ? dayjs(value, 'YYYY-MM-DD') : null })}
+                normalize={(value: Dayjs | null) => value?.format('YYYY-MM-DD')}
+              >
+                <DatePicker format="DD/MM/YYYY" style={{ width: '100%' }} disabledDate={(day) => day.isAfter(dayjs(), 'day')} />
+              </Form.Item>
+            </Col>
+            <Col xs={24} sm={12}>
+              <Form.Item label="BO in Charge (Banking Officer)" name="boInCharge" rules={required('BO in charge')}><Input /></Form.Item>
+            </Col>
+            <Col xs={24} sm={12}>
+              <Form.Item label="BM in Charge (Branch Manager)" name="bmInCharge" rules={required('BM in charge')}><Input /></Form.Item>
             </Col>
           </Row>
           <Title level={5}>Next-of-Kin Information</Title>

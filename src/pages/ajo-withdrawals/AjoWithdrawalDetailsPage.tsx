@@ -9,6 +9,9 @@ import { RejectDialog } from '../../components/applications/RejectDialog';
 import { WithdrawalSections } from '../../components/ajo-withdrawals/WithdrawalSections';
 import { LoanStatusTag } from '../../components/loans/LoanStatusTag';
 import { describeWithdrawalChange, WITHDRAWAL_HISTORY_LABELS } from '../../utils/ajoWithdrawalFields';
+import { DownloadButton } from '../../components/downloads/DownloadButton';
+import { useGetMe } from '../../hooks/Auth/useGetMe';
+import { WITHDRAWAL_EXPORT } from '../../utils/downloads';
 import { money } from '../../utils/applicationFields';
 
 const { Title, Text } = Typography;
@@ -17,6 +20,10 @@ const when = (value?: string) => (value ? new Date(value).toLocaleString() : '-'
 const Details: React.FC<{ withdrawal: Withdrawal }> = ({ withdrawal }) => {
   const navigate = useNavigate();
   const act = useWithdrawalAction();
+  const { data: me } = useGetMe();
+  const atBranch = me?.data?.role === 'BR';
+  // Head Office may finish the approval without waiting: the first approval is then recorded on the manager's behalf.
+  const onBehalf = !withdrawal.branchApprovedAt;
   const [rejecting, setRejecting] = useState(false);
   const can = (action: WithdrawalAction) => withdrawal.actions.includes(action);
 
@@ -33,7 +40,8 @@ const Details: React.FC<{ withdrawal: Withdrawal }> = ({ withdrawal }) => {
   const { bank } = withdrawal;
   const progress = [
     ['Submitted', withdrawal.submittedBy?.name, withdrawal.submittedAt],
-    ['Approved by Head Office', withdrawal.approvedBy?.name, withdrawal.approvedAt],
+    [withdrawal.branchApprovedOnBehalf ? 'Branch Approval (Head Office, on behalf of the BM)' : 'Branch Manager Approval', withdrawal.branchApprovedBy?.name, withdrawal.branchApprovedAt],
+    ['Final Approval (Head Office)', withdrawal.approvedBy?.name, withdrawal.approvedAt],
     ['Payment Confirmed', withdrawal.completedBy?.name, withdrawal.completedAt],
   ];
 
@@ -52,20 +60,28 @@ const Details: React.FC<{ withdrawal: Withdrawal }> = ({ withdrawal }) => {
           </Col>
           <Col>
             <Space wrap>
+              <DownloadButton spec={WITHDRAWAL_EXPORT} id={withdrawal._id} />
               {can('edit') && <Button icon={<EditOutlined />} onClick={() => navigate(`/app/ajo-withdrawals/${withdrawal._id}/edit`)}>Edit</Button>}
               {can('reject') && <Button danger icon={<CloseOutlined />} onClick={() => setRejecting(true)}>Reject</Button>}
               {can('approve') && (
                 <Popconfirm
-                  title="Approve this withdrawal?"
-                  description="It will then be ready for payment."
+                  title={atBranch ? 'Approve this withdrawal?' : onBehalf ? 'Approve on behalf of the Branch Manager and give the final approval?' : 'Give the final approval?'}
+                  description={(
+                    <div style={{ maxWidth: 340 }}>
+                      {atBranch
+                        ? 'Your approval will be recorded. Head Office gives the final approval.'
+                        : `${onBehalf ? 'The Branch Manager has not approved yet. Both approvals will be recorded in your name. ' : ''}The withdrawal will be ready for payment.`}
+                    </div>
+                  )}
                   okText="Yes, Approve"
-                  onConfirm={() => run('approve', 'Withdrawal approved')}
+                  placement="bottomRight"
+                  onConfirm={() => run('approve', atBranch ? 'Branch approval recorded' : 'Withdrawal approved')}
                 >
-                  <Button type="primary" icon={<CheckOutlined />} loading={act.isPending}>Approve</Button>
+                  <Button type="primary" icon={<CheckOutlined />} loading={act.isPending}>{atBranch ? 'Approve' : onBehalf ? 'Approve for BM and Finalise' : 'Give Final Approval'}</Button>
                 </Popconfirm>
               )}
               {can('resubmit') && (
-                <Popconfirm title="Resubmit this withdrawal to Head Office?" okText="Yes, Resubmit" onConfirm={() => run('resubmit', 'Application resubmitted')}>
+                <Popconfirm title="Resubmit this withdrawal?" okText="Yes, Resubmit" onConfirm={() => run('resubmit', 'Application resubmitted')}>
                   <Button type="primary" icon={<SendOutlined />} loading={act.isPending}>Resubmit</Button>
                 </Popconfirm>
               )}
@@ -93,15 +109,19 @@ const Details: React.FC<{ withdrawal: Withdrawal }> = ({ withdrawal }) => {
         <Alert
           type="error"
           showIcon
-          message={`Rejected by Head Office: ${withdrawal.rejectionReason}`}
+          message={`Rejected ${withdrawal.rejectedStage === 'branch' ? 'at the branch' : 'by Head Office'}: ${withdrawal.rejectionReason}`}
           description={`${withdrawal.rejectedBy?.name || 'Unknown user'}, ${when(withdrawal.rejectedAt)}`}
         />
+      )}
+
+      {withdrawal.status === 'pending' && onBehalf && withdrawal.submittedByMe && (
+        <Alert type="info" showIcon message="You submitted this application, so another authorised user must give the first approval." />
       )}
 
       <Card size="small" title="Progress">
         <Descriptions
           size="small"
-          column={{ xs: 1, sm: 3 }}
+          column={{ xs: 1, sm: 2, lg: 4 }}
           layout="vertical"
           items={progress.map(([label, name, at]) => ({
             key: label!,

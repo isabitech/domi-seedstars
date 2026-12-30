@@ -1,5 +1,5 @@
 import type { LoanFormValues, LoanSnapshot, LoanStatus } from '../hooks/Loans/useLoans';
-import { BANK_FIELDS, changeDescriber, type FieldOption, type FormField, type FormSection } from './applicationFields';
+import { BANK_FIELDS, BRANCH_HISTORY_LABELS, changeDescriber, type FieldOption, type FormField, type FormSection } from './applicationFields';
 import { GENDER_OPTIONS, LOAN_TYPE_OPTIONS } from './loanTypes';
 
 const same = (values: string[]): FieldOption[] => values.map((value) => ({ value, label: value }));
@@ -90,7 +90,6 @@ export const LOAN_SECTIONS: FormSection<keyof LoanFormValues>[] = [
 ];
 
 export const LOAN_STATUS: Record<LoanStatus, { label: string; color: string }> = {
-  awaiting_branch: { label: 'Awaiting Branch Approval', color: 'gold' },
   pending: { label: 'Pending', color: 'blue' },
   approved: { label: 'Approved', color: 'cyan' },
   rejected: { label: 'Rejected', color: 'red' },
@@ -101,8 +100,7 @@ export const HISTORY_LABELS: Record<string, string> = {
   submitted: 'Submitted by the branch',
   resubmitted: 'Corrected and resubmitted',
   edited: 'Edited',
-  branch_approved: 'First approval given (branch)',
-  branch_rejected: 'Rejected at the branch',
+  ...BRANCH_HISTORY_LABELS,
   approved: 'Final approval given (Head Office)',
   rejected: 'Rejected by Head Office',
   disbursed: 'Disbursement confirmed',

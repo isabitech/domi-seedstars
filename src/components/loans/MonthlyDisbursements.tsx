@@ -1,8 +1,10 @@
 import React, { useState } from 'react';
-import { Card, Col, DatePicker, Row, Table, Typography } from 'antd';
+import { Card, Col, DatePicker, Row, Space, Table, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import dayjs from 'dayjs';
 import { useMonthlyLoans, type MonthlyBranchTotal } from '../../hooks/Loans/useLoans';
+import { DownloadTableButton } from '../downloads/DownloadButton';
+import { monthlyRows } from '../../utils/downloads';
 import { money } from '../../utils/applicationFields';
 
 const { Title, Text } = Typography;
@@ -28,15 +30,18 @@ export const MonthlyDisbursements: React.FC<{ isHO: boolean; branchId?: string; 
     <Card
       title={`Monthly Disbursements${isHO ? `: ${branchName || 'All Branches'}` : ''}`}
       extra={(
-        <DatePicker
-          picker="month"
-          aria-label="Select month"
-          format="MMMM YYYY"
-          value={month}
-          allowClear={false}
-          disabledDate={(day) => day.isAfter(dayjs(), 'month')}
-          onChange={(value) => value && setMonth(value)}
-        />
+        <Space wrap>
+          <DownloadTableButton fileName={`Monthly Disbursements ${month.format('YYYY-MM')} ${branchName || ''}`} rows={data && monthlyRows(data)} />
+          <DatePicker
+            picker="month"
+            aria-label="Select month"
+            format="MMMM YYYY"
+            value={month}
+            allowClear={false}
+            disabledDate={(day) => day.isAfter(dayjs(), 'month')}
+            onChange={(value) => value && setMonth(value)}
+          />
+        </Space>
       )}
     >
       <Row gutter={[16, 16]}>

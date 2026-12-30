@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from 'react';
 import { Card, Row, Col, Button, Modal, App, Space, Table, Tag, Typography, Form, Input, Spin, Tabs, Select, Dropdown } from 'antd';
 import { toast } from 'sonner';
-import { PlusOutlined, EditOutlined, DeleteOutlined, BankOutlined, UserAddOutlined, MoreOutlined, TeamOutlined } from '@ant-design/icons';
+import { PlusOutlined, EditOutlined, DeleteOutlined, BankOutlined, UserAddOutlined, MoreOutlined, PoweroffOutlined, TeamOutlined } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
 import { useListBranches, type ListBranchesParams, type Branch } from '../../hooks/Branches/useListBranches';
 import { useCreateBranch } from '../../hooks/Branches/useCreateBranch';
@@ -17,7 +17,8 @@ import { UserAccessFields } from '../../components/users/UserAccessFields';
 import { switchBranch } from '../../utils/activeBranch';
 import { queryClient } from '../../lib/queryClient';
 import Password from 'antd/es/input/Password';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
+import { useConfirmDelete } from '../../hooks/useConfirmDelete';
 import { useGetClientSummary } from '../../hooks/Clients/useGetClientSummary';
 
 const { Title } = Typography;
@@ -51,6 +52,8 @@ interface UserFormData {
 
 export const BranchManagementPage: React.FC = () => {
   const navigate = useNavigate();
+  const [params, setParams] = useSearchParams();
+  const confirmDelete = useConfirmDelete();
   const { data: currentUser } = useGetMe();
   const isAdmin = !!currentUser?.data?.isAdmin;
   const { data: permissionCatalog = [] } = useGetPermissionCatalog(isAdmin);
@@ -221,23 +224,24 @@ export const BranchManagementPage: React.FC = () => {
     setIsUserModalVisible(true);
   };
 
-  const handleDeleteUser = (userId: string) => {
-    Modal.confirm({
-      title: 'Delete User',
-      content: 'Are you sure you want to delete this user? This action cannot be undone.',
-      okType: 'danger',
-      onOk() {
-        deleteUserMutation.mutate(userId, {
-          onSuccess: () => {
-            toast.success('User deleted successfully');
-          },
-          onError: (error) => {
-            const errorMessage = error instanceof Error ? error.message : 'Failed to delete user';
-            toast.error(errorMessage);
-          }
-        });
-      },
-    });
+  const handleDeleteUser = (user: User) => confirmDelete(user.name || user.username, async () => {
+    try {
+      await deleteUserMutation.mutateAsync(user._id!);
+      toast.success('User deleted successfully');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Failed to delete user');
+    }
+  }, 'This action cannot be undone. To stop someone logging in but keep the account, deactivate it instead.');
+
+  const handleToggleUser = async (user: User) => {
+    const status = user.status === 'inactive' ? 'active' : 'inactive';
+    try {
+      await updateUserMutation.mutateAsync({ id: user._id!, status });
+      toast.success(`${user.name || user.username} ${status === 'active' ? 'activated' : 'deactivated and can no longer log in'}`);
+      queryClient.invalidateQueries({ queryKey: ['users'] });
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'Failed to update user');
+    }
   };
 
   const handleUserSubmit = async (values: UserFormData) => {
@@ -344,10 +348,19 @@ export const BranchManagementPage: React.FC = () => {
               </span>
             ),
           },
+          ...(record._id !== currentUser?.data?._id && record._id !== currentUser?.data?.id ? [{
+            key: 'toggle',
+            label: (
+              <span onClick={() => handleToggleUser(record)}>
+                <PoweroffOutlined style={{ marginRight: 8 }} />
+                {record.status === 'inactive' ? 'Activate' : 'Deactivate'}
+              </span>
+            ),
+          }] : []),
           {
             key: 'delete',
             label: (
-              <span onClick={() => handleDeleteUser(record._id!)} style={{ color: '#ff4d4f' }}>
+              <span onClick={() => handleDeleteUser(record)} style={{ color: '#ff4d4f' }}>
                 <DeleteOutlined style={{ marginRight: 8 }} />
                 Delete
               </span>
@@ -505,7 +518,8 @@ export const BranchManagementPage: React.FC = () => {
         <Col span={24}>
           <Card>
             <Tabs
-              defaultActiveKey="branches"
+              activeKey={isAdmin && params.get('tab') === 'users' ? 'users' : 'branches'}
+              onChange={(tab) => setParams(tab === 'users' ? { tab } : {}, { replace: true })}
               items={[
                 {
                   key: 'branches',

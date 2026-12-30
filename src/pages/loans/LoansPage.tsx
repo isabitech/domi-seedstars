@@ -7,10 +7,13 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useGetMe } from '../../hooks/Auth/useGetMe';
 import { useListLoans, useLoanStats, type LoanListItem, type LoanStatus } from '../../hooks/Loans/useLoans';
 import { BranchCounts, StatusCards } from '../../components/applications/StatusOverview';
+import { BranchDecision } from '../../components/applications/BranchDecision';
+import { DownloadButton } from '../../components/downloads/DownloadButton';
 import { BranchFilter } from '../../components/loans/BranchFilter';
 import { LoanStatusTag } from '../../components/loans/LoanStatusTag';
 import { MonthlyDisbursements } from '../../components/loans/MonthlyDisbursements';
 import { money } from '../../utils/applicationFields';
+import { LOAN_EXPORT } from '../../utils/downloads';
 import { LOAN_STATUS } from '../../utils/loanFields';
 import { loanTypeLabel } from '../../utils/loanTypes';
 
@@ -49,6 +52,17 @@ export const LoansPage: React.FC = () => {
       key: 'client',
       render: (_, row) => <span><Text strong>{row.borrower.fullName}</Text><br /><Text type="secondary">{row.borrower.phone}</Text></span>,
     },
+    {
+      title: 'Status',
+      key: 'status',
+      render: (_, row) => (
+        <Space direction="vertical" size={2}>
+          <LoanStatusTag status={row.status} />
+          <BranchDecision application={row} />
+          {row.status === 'rejected' && <Text type="secondary" ellipsis={{ tooltip: row.rejectionReason }} style={{ maxWidth: 200 }}>{row.rejectionReason}</Text>}
+        </Space>
+      ),
+    },
     ...(isHO ? [{ title: 'Branch', key: 'branch', render: (_: unknown, row: LoanListItem) => row.branch?.name || '-' }] : []),
     { title: 'Loan Type', key: 'type', render: (_, row) => loanTypeLabel(row.loan.loanType) },
     { title: 'Amount Applied', key: 'amount', align: 'right', render: (_, row) => money(row.loan.amountApplied) },
@@ -64,20 +78,15 @@ export const LoansPage: React.FC = () => {
       render: (_, row) => <span>{new Date(row.submittedAt).toLocaleString()}<br /><Text type="secondary">{row.submittedBy?.name || '-'}</Text></span>,
     },
     {
-      title: 'Status',
-      key: 'status',
-      render: (_, row) => (
-        <Space direction="vertical" size={2}>
-          <LoanStatusTag status={row.status} />
-          {row.status === 'rejected' && <Text type="secondary" ellipsis={{ tooltip: row.rejectionReason }} style={{ maxWidth: 200 }}>{row.rejectionReason}</Text>}
-        </Space>
-      ),
-    },
-    {
       title: 'Actions',
       key: 'actions',
       fixed: 'right',
-      render: (_, row) => <Button size="small" icon={<EyeOutlined />} onClick={() => navigate(`/app/loans/${row._id}`)}>Open</Button>,
+      render: (_, row) => (
+        <Space>
+          <Button size="small" icon={<EyeOutlined />} onClick={() => navigate(`/app/loans/${row._id}`)}>Open</Button>
+          <DownloadButton spec={LOAN_EXPORT} id={row._id} size="small" />
+        </Space>
+      ),
     },
   ];
 
@@ -108,6 +117,12 @@ export const LoansPage: React.FC = () => {
           title={status ? `${LOAN_STATUS[status].label} Applications` : 'All Applications'}
           extra={(
             <Space wrap>
+              <DownloadButton
+                spec={LOAN_EXPORT}
+                label={status ? `Download ${LOAN_STATUS[status].label}` : 'Download All'}
+                filters={{ status, branchId, search }}
+                fileName={[status && LOAN_STATUS[status].label, branchName].filter(Boolean).join(' ')}
+              />
               {status && <Button type="link" onClick={() => setFilter({ status: undefined })}>Show all</Button>}
               <Input.Search
                 allowClear

@@ -46,6 +46,7 @@ import {
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
 import { useGetOnlineCIHTSO } from '../../hooks/Metrics/useGetOnlineCIH-TSO';
+import { BranchQuickAccess } from '../../components/BranchQuickAccess';
 import { calculations } from '../../utils/calculations';
 import { useGetHODashboard, } from '../../hooks/Head Office/HO-Dashboard/useGetHODashboard';
 import { useListStaff } from '../../hooks/Staff/useListStaff';
@@ -312,6 +313,8 @@ export const HeadOfficeDashboard: React.FC = () => {
             </Space>
           </Col>
         </Row>
+
+        <BranchQuickAccess />
 
         {/* Enhanced Filters */}
         <Card size="small">

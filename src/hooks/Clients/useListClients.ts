@@ -32,6 +32,8 @@ export interface Client {
   gender?: Gender | null;
   loanType?: LoanType | null;
   dueDate?: string | null;
+  boInCharge?: string;
+  bmInCharge?: string;
   branch?: {
     _id: string;
     name: string;

@@ -9,6 +9,11 @@ export interface AjoClientFields {
   nextOfKinName: string;
   nextOfKinPhone: string;
   nextOfKinAddress: string;
+  ajoType: string;
+  /** YYYY-MM-DD */
+  joiningDate: string;
+  boInCharge: string;
+  bmInCharge: string;
 }
 
 export interface AjoClient extends AjoClientFields {
@@ -35,6 +40,7 @@ interface ListParams {
   limit: number;
   branchId?: string;
   search?: string;
+  ajoType?: string;
 }
 
 // Keeps Head Office up to date with what the branches register.

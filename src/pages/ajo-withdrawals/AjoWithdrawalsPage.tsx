@@ -7,9 +7,12 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useGetMe } from '../../hooks/Auth/useGetMe';
 import { useListWithdrawals, useWithdrawalStats, type WithdrawalListItem, type WithdrawalStatus } from '../../hooks/AjoWithdrawals/useAjoWithdrawals';
 import { BranchCounts, StatusCards } from '../../components/applications/StatusOverview';
+import { BranchDecision } from '../../components/applications/BranchDecision';
+import { DownloadButton } from '../../components/downloads/DownloadButton';
 import { BranchFilter } from '../../components/loans/BranchFilter';
 import { LoanStatusTag } from '../../components/loans/LoanStatusTag';
 import { money, showDay } from '../../utils/applicationFields';
+import { WITHDRAWAL_EXPORT } from '../../utils/downloads';
 import { LOAN_STATUS } from '../../utils/loanFields';
 
 const { Title, Text } = Typography;
@@ -47,6 +50,17 @@ export const AjoWithdrawalsPage: React.FC = () => {
       key: 'client',
       render: (_, row) => <span><Text strong>{row.client.name}</Text><br /><Text type="secondary">{row.client.phone}</Text></span>,
     },
+    {
+      title: 'Status',
+      key: 'status',
+      render: (_, row) => (
+        <Space direction="vertical" size={2}>
+          <LoanStatusTag status={row.status} />
+          <BranchDecision application={row} />
+          {row.status === 'rejected' && <Text type="secondary" ellipsis={{ tooltip: row.rejectionReason }} style={{ maxWidth: 200 }}>{row.rejectionReason}</Text>}
+        </Space>
+      ),
+    },
     ...(isHO ? [{ title: 'Branch', key: 'branch', render: (_: unknown, row: WithdrawalListItem) => row.branch?.name || '-' }] : []),
     { title: 'Withdrawal Amount', key: 'amount', align: 'right', render: (_, row) => money(row.finance.withdrawalAmount) },
     { title: 'Total Payable', dataIndex: 'totalPayable', align: 'right', render: (value: number) => <Text strong>{money(value)}</Text> },
@@ -57,20 +71,15 @@ export const AjoWithdrawalsPage: React.FC = () => {
       render: (_, row) => <span>{new Date(row.submittedAt).toLocaleString()}<br /><Text type="secondary">{row.submittedBy?.name || '-'}</Text></span>,
     },
     {
-      title: 'Status',
-      key: 'status',
-      render: (_, row) => (
-        <Space direction="vertical" size={2}>
-          <LoanStatusTag status={row.status} />
-          {row.status === 'rejected' && <Text type="secondary" ellipsis={{ tooltip: row.rejectionReason }} style={{ maxWidth: 200 }}>{row.rejectionReason}</Text>}
-        </Space>
-      ),
-    },
-    {
       title: 'Actions',
       key: 'actions',
       fixed: 'right',
-      render: (_, row) => <Button size="small" icon={<EyeOutlined />} onClick={() => navigate(`/app/ajo-withdrawals/${row._id}`)}>Open</Button>,
+      render: (_, row) => (
+        <Space>
+          <Button size="small" icon={<EyeOutlined />} onClick={() => navigate(`/app/ajo-withdrawals/${row._id}`)}>Open</Button>
+          <DownloadButton spec={WITHDRAWAL_EXPORT} id={row._id} size="small" />
+        </Space>
+      ),
     },
   ];
 
@@ -82,7 +91,7 @@ export const AjoWithdrawalsPage: React.FC = () => {
             <Col>
               <Title level={3} style={{ margin: 0 }}><WalletOutlined /> Ajo Withdrawal</Title>
               <Text type="secondary">
-                {isHO ? `Withdrawal applications from ${branchName || 'all branches'}` : 'Submit Ajo withdrawals to Head Office and follow them until payment'}
+                {isHO ? `Withdrawal applications from ${branchName || 'all branches'}` : 'Submit Ajo withdrawals for approval and follow them until payment'}
               </Text>
             </Col>
             <Col>
@@ -101,6 +110,12 @@ export const AjoWithdrawalsPage: React.FC = () => {
           title={status ? `${LOAN_STATUS[status].label} Withdrawals` : 'All Withdrawals'}
           extra={(
             <Space wrap>
+              <DownloadButton
+                spec={WITHDRAWAL_EXPORT}
+                label={status ? `Download ${LOAN_STATUS[status].label}` : 'Download All'}
+                filters={{ status, branchId, search }}
+                fileName={[status && LOAN_STATUS[status].label, branchName].filter(Boolean).join(' ')}
+              />
               {status && <Button type="link" onClick={() => setFilter({ status: undefined })}>Show all</Button>}
               <Input.Search
                 allowClear

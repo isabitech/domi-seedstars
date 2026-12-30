@@ -2,6 +2,7 @@ import React from 'react';
 import { Button, Card, Col, Row, Table, Typography } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import type { LoanStatus } from '../../hooks/Loans/useLoans';
+import { DownloadTableButton } from '../downloads/DownloadButton';
 import { LOAN_STATUS } from '../../utils/loanFields';
 
 const { Title, Text } = Typography;
@@ -17,7 +18,7 @@ interface StatusCardsProps<S extends LoanStatus> {
 export const StatusCards = <S extends LoanStatus>({ statuses, counts, selected, onSelect }: StatusCardsProps<S>) => (
   <Row gutter={[12, 12]}>
     {statuses.map((key) => (
-      <Col key={key} xs={12} md={8} xl={{ flex: '1 1 0' }}>
+      <Col key={key} xs={12} md={8} lg={6}>
         <button
           type="button"
           aria-pressed={selected === key}
@@ -59,7 +60,15 @@ export const BranchCounts = <S extends LoanStatus>({ statuses, rows, onSelect }:
     },
   ];
   return (
-    <Card title="Applications by Branch">
+    <Card
+      title="Applications by Branch"
+      extra={(
+        <DownloadTableButton
+          fileName="Applications by Branch"
+          rows={rows?.map((row) => ({ Branch: row.branchName, ...Object.fromEntries(statuses.map((key) => [LOAN_STATUS[key].label, row[key]])) }))}
+        />
+      )}
+    >
       <Table
         size="small"
         rowKey="branchId"
