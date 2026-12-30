@@ -7,7 +7,12 @@ import { SecurePhoto } from '../photo/SecurePhoto';
 import { LoanCalculation } from './LoanCalculation';
 
 /** Read-only view of a complete application form. */
-export const LoanSections: React.FC<{ applicationId: string; data: LoanSnapshot }> = ({ applicationId, data }) => (
+export const LoanSections: React.FC<{
+  applicationId?: string;
+  data: LoanSnapshot;
+  /** Shown instead of the saved photograph, for the preview before submission. */
+  photo?: React.ReactNode;
+}> = ({ applicationId, data, photo }) => (
   <Space direction="vertical" size="middle" style={{ width: '100%' }}>
     {LOAN_SECTIONS.map((section) => {
       const values = data[section.key] as Record<string, unknown>;
@@ -16,9 +21,9 @@ export const LoanSections: React.FC<{ applicationId: string; data: LoanSnapshot 
       return (
         <Card key={section.key} title={section.title} size="small">
           <Space direction="vertical" size="middle" style={{ width: '100%' }}>
-            {section.key === 'borrower' && (
+            {section.key === 'borrower' && (photo ?? (
               <SecurePhoto url={`/loans/${applicationId}/photo/${data.photo}`} photoId={data.photo} size={140} />
-            )}
+            ))}
             <Descriptions
               bordered
               size="small"

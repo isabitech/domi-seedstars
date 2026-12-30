@@ -9,6 +9,10 @@ import {
   useListDeleted, usePurgeRecord, useRecycleBinCounts, useRestoreRecord,
   type DeletedRecord, type RecycleBinType,
 } from '../../hooks/RecycleBin/useRecycleBin';
+import { DownloadButton } from '../../components/downloads/DownloadButton';
+import { money, showDay } from '../../utils/applicationFields';
+import { ajoTypeLabel, moveReasonLabel } from '../../utils/clientFields';
+import { DELETED_EXPORTS } from '../../utils/downloads';
 import { genderLabel, loanTypeLabel } from '../../utils/loanTypes';
 
 const { Title, Text } = Typography;
@@ -27,6 +31,8 @@ const DETAILS: Record<RecycleBinType, [label: string, field: string, format?: (v
     ['Guarantor Address', 'guarantorAddress'],
     ['Partner/Referrer', 'partnerReferrerName'],
     ['Partner/Referrer Phone', 'partnerReferrerPhone'],
+    ['BO in Charge', 'boInCharge'],
+    ['BM in Charge', 'bmInCharge'],
   ],
   ajo: [
     ['Residential Address', 'residentialAddress'],
@@ -34,6 +40,21 @@ const DETAILS: Record<RecycleBinType, [label: string, field: string, format?: (v
     ['Next of Kin', 'nextOfKinName'],
     ['Next-of-Kin Phone', 'nextOfKinPhone'],
     ['Next-of-Kin Address', 'nextOfKinAddress'],
+    ['Type of Ajo', 'ajoType', ajoTypeLabel],
+    ['Date Joined', 'joiningDate', (value) => showDay(value as string)],
+    ['BO in Charge', 'boInCharge'],
+    ['BM in Charge', 'bmInCharge'],
+  ],
+  reg: [
+    ['Client Address', 'residentialAddress'],
+    ['Guarantor', 'guarantorName'],
+    ['Guarantor Phone', 'guarantorPhone'],
+    ['Guarantor Address', 'guarantorAddress'],
+    ['Reason for Moving', 'reason', moveReasonLabel],
+    ['Savings Amount', 'savingsAmount', (value) => money(Number(value))],
+    ['Loan Amount', 'loanAmount', (value) => money(Number(value))],
+    ['BO in Charge', 'boInCharge'],
+    ['BM in Charge', 'bmInCharge'],
   ],
 };
 
@@ -88,14 +109,14 @@ export const RecycleBinPage: React.FC = () => {
 
   const confirmRestore = (record: DeletedRecord) => modal.confirm({
     title: `Restore ${record.clientName}?`,
-    content: `The record will return to ${type === 'ajo' ? 'Ajo Client Information' : 'Client Information'} in ${record.branch?.name || 'its branch'}.`,
+    content: `The record will return to ${{ loan: 'Client Information', ajo: 'Ajo Client Information', reg: 'Moved to Reg Clients' }[type]} in ${record.branch?.name || 'its branch'}.`,
     okText: 'Restore',
     onOk: () => run(restore, record, `${record.clientName} restored`),
   });
 
   const confirmPurge = (record: DeletedRecord) => modal.confirm({
     title: `Permanently delete ${record.clientName}?`,
-    content: 'All information about this client will be erased. This cannot be undone.',
+    content: `All information about this client will be erased${type === 'reg' ? ', including the original loan client record' : ''}. This cannot be undone.`,
     okText: 'Delete Permanently',
     okButtonProps: { danger: true },
     onOk: () => run(purge, record, `${record.clientName} permanently deleted`),
@@ -107,16 +128,17 @@ export const RecycleBinPage: React.FC = () => {
     ...(isHO ? [{ title: 'Branch', key: 'branch', render: (_: unknown, record: DeletedRecord) => record.branch?.name || 'Branch no longer exists' }] : []),
     { title: 'Deleted On', dataIndex: 'deletedAt', render: (value: string) => new Date(value).toLocaleString() },
     { title: 'Deleted By', key: 'deletedBy', render: (_, record) => record.deletedBy?.name || '-' },
-    ...(canRestore || canPurge ? [{
+    {
       title: 'Actions',
       key: 'actions',
       render: (_: unknown, record: DeletedRecord) => (
         <Space>
+          <DownloadButton spec={DELETED_EXPORTS[type]} id={record._id} size="small" />
           {canRestore && <Button size="small" icon={<UndoOutlined />} onClick={() => confirmRestore(record)}>Restore</Button>}
           {canPurge && <Button size="small" danger icon={<DeleteOutlined />} onClick={() => confirmPurge(record)}>Delete Permanently</Button>}
         </Space>
       ),
-    }] : []),
+    },
   ];
 
   return (
@@ -146,10 +168,12 @@ export const RecycleBinPage: React.FC = () => {
         <Card>
           <Tabs
             activeKey={type}
+            tabBarExtraContent={<DownloadButton spec={DELETED_EXPORTS[type]} label="Download All" filters={{ branchId, search: search || undefined }} />}
             onChange={(key) => { setType(key as RecycleBinType); firstPage(); }}
             items={[
               { key: 'loan', label: `Loan Clients (${counts?.loan ?? 0})` },
               { key: 'ajo', label: `Ajo Clients (${counts?.ajo ?? 0})` },
+              { key: 'reg', label: `Reg Clients (${counts?.reg ?? 0})` },
             ]}
           />
           <Table

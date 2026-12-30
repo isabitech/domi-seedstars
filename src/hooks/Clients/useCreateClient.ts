@@ -22,6 +22,8 @@ export interface CreateClientRequest {
   gender?: Gender | null;
   loanType?: LoanType | null;
   dueDate?: string | null;
+  boInCharge: string;
+  bmInCharge: string;
   branchId?: string;
 }
 

@@ -26,9 +26,13 @@ interface WithdrawalBase {
   submittedBy?: Person;
   submittedAt: string;
   rejectionReason?: string;
+  rejectedStage?: 'branch' | 'head_office';
+  branchApprovedAt?: string;
+  branchApprovedOnBehalf?: boolean;
 }
 
 export interface Withdrawal extends WithdrawalSnapshot, WithdrawalBase {
+  branchApprovedBy?: Person;
   approvedBy?: Person;
   approvedAt?: string;
   rejectedBy?: Person;
@@ -40,6 +44,7 @@ export interface Withdrawal extends WithdrawalSnapshot, WithdrawalBase {
   version: number;
   /** What the signed-in user may do now, decided by the server. */
   actions: WithdrawalAction[];
+  needsAnotherApprover: boolean;
 }
 
 export type WithdrawalListItem = WithdrawalBase & Pick<WithdrawalSnapshot, 'finance' | 'dates' | 'totalPayable'>

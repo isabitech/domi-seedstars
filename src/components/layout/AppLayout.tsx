@@ -17,7 +17,10 @@ import {
   CalendarOutlined,
   MenuOutlined,
   TeamOutlined,
-  WalletOutlined
+  WalletOutlined,
+  SwapOutlined,
+  HistoryOutlined,
+  UserAddOutlined
 } from '@ant-design/icons';
 import { useGetMe } from '../../hooks/Auth/useGetMe';
 import { useLogout } from '../../hooks/Auth/useLogout';
@@ -88,11 +91,13 @@ export const AppLayout: React.FC = () => {
     if (path.includes('/loans')) return 'loans';
     if (path.includes('/ajo-withdrawals')) return 'ajo-withdrawals';
     if (path.includes('/ajo-clients')) return 'ajo-clients';
+    if (path.includes('/reg-clients')) return 'reg-clients';
+    if (path.includes('/activity-log')) return 'activity-log';
     if (path.includes('/recycle-bin')) return 'recycle-bin';
     if (path.includes('/clients')) return 'clients';
     if (path.includes('/staff-information')) return 'staff-information';
     if (path.includes('/investor-information')) return 'investor-information';
-    if (path.includes('/branches')) return 'branches';
+    if (path.includes('/branches')) return location.search.includes('tab=users') ? 'users' : 'branches';
     if (path.includes('/daily-report')) return 'daily-report';
     if (path.includes('/daily-operations')) return 'daily-operations';
     if (path.includes('/reports/daily')) return 'daily-report';
@@ -138,6 +143,12 @@ export const AppLayout: React.FC = () => {
           label: 'Branch Management',
           onClick: () => navigate('/app/branches'),
         },
+        ...(user.isAdmin ? [{
+          key: 'users',
+          icon: <UserAddOutlined />,
+          label: 'User Management',
+          onClick: () => navigate('/app/branches?tab=users'),
+        }] : []),
         ...(user.permissions?.includes('staff:manage') ? [{
           key: 'staff-information',
           icon: <TeamOutlined />,
@@ -169,6 +180,12 @@ export const AppLayout: React.FC = () => {
           onClick: () => navigate('/app/disbursement-roll'),
         }] : []),
         {
+          key: 'reg-clients',
+          icon: <SwapOutlined />,
+          label: 'Reg Clients',
+          onClick: () => navigate('/app/reg-clients'),
+        },
+        {
           key: 'ajo-clients',
           icon: <TeamOutlined />,
           label: 'Ajo Client Information',
@@ -198,6 +215,12 @@ export const AppLayout: React.FC = () => {
           label: 'Abiye Report',
           onClick: () => navigate('/app/ho-abiye-report'),
         },
+        ...(user.permissions?.includes('audit:view') ? [{
+          key: 'activity-log',
+          icon: <HistoryOutlined />,
+          label: 'Activity Log',
+          onClick: () => navigate('/app/activity-log'),
+        }] : []),
         {
           key: 'recycle-bin',
           icon: <DeleteOutlined />,
@@ -265,6 +288,12 @@ export const AppLayout: React.FC = () => {
           onClick: () => navigate('/app/loans'),
         }] : []),
         {
+          key: 'reg-clients',
+          icon: <SwapOutlined />,
+          label: 'Reg Clients',
+          onClick: () => navigate('/app/reg-clients'),
+        },
+        {
           key: 'ajo-clients',
           icon: <TeamOutlined />,
           label: 'Ajo Client Information',
@@ -326,6 +355,8 @@ export const AppLayout: React.FC = () => {
       '/app/online-cih': 'Online CIH',
       '/app/clients': user?.role === 'HO' ? 'Client Management' : 'Client Information',
       '/app/ajo-clients': 'Ajo Client Information',
+      '/app/reg-clients': 'Moved to Reg Clients',
+      '/app/activity-log': 'Head Office Activity Log',
       '/app/recycle-bin': 'Recycle Bin',
       '/app/bank-statements': 'Bank Statements',
       '/app/branch-savings-register': 'Savings Register',

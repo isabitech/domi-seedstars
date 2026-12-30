@@ -4,6 +4,8 @@ import { RegisterPage } from '../pages/auth/RegisterPage';
 import { ProtectedRoute } from '../guards/ProtectedRoute';
 import { AdminGuard } from '../guards/AdminGuard';
 import { AjoClientsPage } from '../pages/ajo/AjoClientsPage';
+import { RegClientsPage } from '../pages/reg-clients/RegClientsPage';
+import { ActivityLogPage } from '../pages/activity-log/ActivityLogPage';
 import { RecycleBinPage } from '../pages/recycle-bin/RecycleBinPage';
 import { AjoWithdrawalsPage } from '../pages/ajo-withdrawals/AjoWithdrawalsPage';
 import { AjoWithdrawalFormPage } from '../pages/ajo-withdrawals/AjoWithdrawalFormPage';
@@ -204,6 +206,14 @@ export const router = createBrowserRouter([
             element: <AjoWithdrawalFormPage />,
           },
         ],
+      },
+      {
+        path: 'reg-clients',
+        element: <RegClientsPage />,
+      },
+      {
+        path: 'activity-log',
+        element: <ActivityLogPage />,
       },
       {
         path: 'recycle-bin',

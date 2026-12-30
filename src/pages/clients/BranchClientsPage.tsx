@@ -6,7 +6,6 @@ import {
   Form,
   Input,
   Modal,
-  Popconfirm,
   Row,
   Select,
   Space,
@@ -16,8 +15,7 @@ import {
 } from 'antd';
 import type { ColumnsType } from 'antd/es/table';
 import { toast } from 'sonner';
-import * as XLSX from 'xlsx';
-import { CreditCardOutlined, DeleteOutlined, DollarCircleOutlined, DownloadOutlined, EditOutlined, PlusOutlined, ReloadOutlined, SwapOutlined, TeamOutlined } from '@ant-design/icons';
+import { CreditCardOutlined, DeleteOutlined, DollarCircleOutlined, EditOutlined, PlusOutlined, ReloadOutlined, SwapOutlined, TeamOutlined } from '@ant-design/icons';
 import { useParams } from 'react-router-dom';
 import { useGetMe } from '../../hooks/Auth/useGetMe';
 import { useListClients, type Client } from '../../hooks/Clients/useListClients';
@@ -26,6 +24,10 @@ import { useCreateClient } from '../../hooks/Clients/useCreateClient';
 import { useUpdateClient } from '../../hooks/Clients/useUpdateClient';
 import { useGetClientStats } from '../../hooks/Clients/useGetClientStats';
 import { useDeleteClient } from '../../hooks/Clients/useDeleteClient';
+import { useConfirmDelete } from '../../hooks/useConfirmDelete';
+import { DownloadButton } from '../../components/downloads/DownloadButton';
+import { RegClientForm } from '../../components/reg-clients/RegClientForm';
+import { LOAN_CLIENT_EXPORT } from '../../utils/downloads';
 import { ClientStatistics } from '../../components/clients/ClientStatistics';
 import { GENDER_OPTIONS, LOAN_TYPE_OPTIONS, genderLabel, loanTypeLabel, type Gender, type LoanType } from '../../utils/loanTypes';
 
@@ -50,6 +52,8 @@ interface ClientFormValues {
   gender?: Gender | null;
   loanType?: LoanType | null;
   dueDate?: string | null;
+  boInCharge: string;
+  bmInCharge: string;
 }
 
 // <input type="date"> only accepts YYYY-MM-DD
@@ -69,6 +73,10 @@ export const BranchClientsPage: React.FC = () => {
     ? (selectedBranchId === 'all' ? undefined : selectedBranchId)
     : (routeBranchId || currentUser?.data?.branchId);
   const canManageClients = !isHO && !!currentUser?.data?.permissions?.includes('clients:manage');
+
+  const canMove = !isHO && !!currentUser?.data?.permissions?.includes('reg-clients:manage');
+  const confirmDelete = useConfirmDelete();
+  const [moving, setMoving] = useState<Client | null>(null);
 
   const [search, setSearch] = useState('');
   const [pagination, setPagination] = useState({ current: 1, pageSize: 10 });
@@ -158,6 +166,8 @@ export const BranchClientsPage: React.FC = () => {
       gender: client.gender,
       loanType: client.loanType,
       dueDate: toDateInput(client.dueDate),
+      boInCharge: client.boInCharge,
+      bmInCharge: client.bmInCharge,
     });
     setIsModalOpen(true);
   };
@@ -197,40 +207,6 @@ export const BranchClientsPage: React.FC = () => {
       const message = error instanceof Error ? error.message : 'Failed to delete client';
       toast.error(message);
     }
-  };
-
-  const handleExport = () => {
-    if (clients.length === 0) {
-      toast.info('No clients available to download');
-      return;
-    }
-
-    const rows = clients.map((client, index) => ({
-      'S/N': (pagination.current - 1) * pagination.pageSize + index + 1,
-      'UNION': client.union || '',
-      'CLIENTS NAME': getClientName(client),
-      'PHONE NUMBER': getClientPhone(client),
-      'NICK NAME': client.clientNickName || '',
-      'GENDER': genderLabel(client.gender),
-      'CLIENT ADDRESS': client.clientAddress || '',
-      'GUARANTOR NAME': client.guarantorName || '',
-      'GUARANTOR PHONE NUMBER': client.guarantorPhone || '',
-      'GUARANTOR NICKNAME': client.guarantorNickName || '',
-      'GUARANTOR ADDRESS': client.guarantorAddress || '',
-      'PARTNER/REFEERER NAME': client.partnerReferrerName || '',
-      'PARTNER/REFEERER PHONE NUMBER': client.partnerReferrerPhone || '',
-      'PARTNER/REFEERER NICKNAME': client.partnerReferrerNickName || '',
-      'CLIENT CATEGORY': client.clientCategory ? client.clientCategory.replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()) : 'N/A',
-      'LOAN TYPE': loanTypeLabel(client.loanType),
-      'DUE DATE': client.dueDate ? new Date(client.dueDate).toLocaleDateString() : '',
-    }));
-
-    const worksheet = XLSX.utils.json_to_sheet(rows);
-    const workbook = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(workbook, worksheet, 'Clients');
-    const fileName = `${branchName.replace(/\s+/g, '-')}-clients.xlsx`;
-    XLSX.writeFile(workbook, fileName);
-    toast.success('Client list downloaded');
   };
 
   const columns: ColumnsType<Client> = [
@@ -352,6 +328,16 @@ export const BranchClientsPage: React.FC = () => {
       width: 200,
       render: (_, record) => record.guarantorAddress || '-',
     },
+    {
+      title: 'BO in Charge',
+      key: 'boInCharge',
+      render: (_, record) => record.boInCharge || '-',
+    },
+    {
+      title: 'BM in Charge',
+      key: 'bmInCharge',
+      render: (_, record) => record.bmInCharge || '-',
+    },
     ...(isHO
       ? [{
           title: 'Branch',
@@ -372,22 +358,19 @@ export const BranchClientsPage: React.FC = () => {
           >
             Edit
           </Button>
-          <Popconfirm
-            title="Delete client"
-            description="The client will be moved to the Recycle Bin, where it can be restored."
-            onConfirm={() => handleDelete(record._id)}
-            okText="Delete"
-            cancelText="Cancel"
+          <DownloadButton spec={LOAN_CLIENT_EXPORT} id={record._id} size="small" />
+          <Button size="small" icon={<SwapOutlined />} onClick={() => setMoving(record)} disabled={!canMove}>
+            Move to Reg
+          </Button>
+          <Button
+            size="small"
+            danger
+            icon={<DeleteOutlined />}
+            disabled={!canManageClients}
+            onClick={() => confirmDelete(getClientName(record), () => handleDelete(record._id))}
           >
-            <Button
-              size="small"
-              danger
-              icon={<DeleteOutlined />}
-              disabled={!canManageClients}
-            >
-              Delete
-            </Button>
-          </Popconfirm>
+            Delete
+          </Button>
         </Space>
       ),
     },
@@ -438,9 +421,12 @@ export const BranchClientsPage: React.FC = () => {
                 <Button icon={<ReloadOutlined />} loading={isFetching} onClick={() => refetch()}>
                   Refresh
                 </Button>
-                <Button icon={<DownloadOutlined />} onClick={handleExport}>
-                  Download List
-                </Button>
+                <DownloadButton
+                  spec={LOAN_CLIENT_EXPORT}
+                  label="Download List"
+                  filters={{ branchId: isHO ? effectiveBranchId : undefined, search: search || undefined }}
+                  fileName={branchName}
+                />
                 <Button
                   type="primary"
                   icon={<PlusOutlined />}
@@ -531,7 +517,7 @@ export const BranchClientsPage: React.FC = () => {
               showSizeChanger: true,
               onChange: (page, pageSize) => setPagination({ current: page, pageSize: pageSize || 10 }),
             }}
-            scroll={window.innerWidth <= 768 ? { x: 2400 } : { x: 2300 }}
+            scroll={window.innerWidth <= 768 ? { x: 2900 } : { x: 2800 }}
           />
         </Card>
       </Space>
@@ -685,6 +671,19 @@ export const BranchClientsPage: React.FC = () => {
             </Col>
           </Row>
 
+          <Row gutter={12}>
+            <Col span={12}>
+              <Form.Item label="BO in Charge (Banking Officer)" name="boInCharge" rules={[{ required: true, whitespace: true, message: 'BO in charge is required' }]}>
+                <Input placeholder="Enter banking officer's name" />
+              </Form.Item>
+            </Col>
+            <Col span={12}>
+              <Form.Item label="BM in Charge (Branch Manager)" name="bmInCharge" rules={[{ required: true, whitespace: true, message: 'BM in charge is required' }]}>
+                <Input placeholder="Enter branch manager's name" />
+              </Form.Item>
+            </Col>
+          </Row>
+
           <Form.Item>
             <Space>
               <Button type="primary" htmlType="submit" loading={createClient.isPending || updateClient.isPending}>
@@ -703,6 +702,25 @@ export const BranchClientsPage: React.FC = () => {
           </Form.Item>
         </Form>
       </Modal>
+
+      {moving && (
+        <RegClientForm
+          title={`Move ${getClientName(moving)} to Reg Clients`}
+          okText="Move to Reg Clients"
+          clientId={moving._id}
+          initial={{
+            clientName: getClientName(moving),
+            phone: getClientPhone(moving),
+            residentialAddress: moving.clientAddress,
+            guarantorName: moving.guarantorName,
+            guarantorPhone: moving.guarantorPhone,
+            guarantorAddress: moving.guarantorAddress,
+            boInCharge: moving.boInCharge,
+            bmInCharge: moving.bmInCharge,
+          }}
+          onClose={() => setMoving(null)}
+        />
+      )}
     </div>
   );
 };

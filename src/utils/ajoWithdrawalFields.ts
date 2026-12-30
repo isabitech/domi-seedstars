@@ -1,5 +1,5 @@
 import type { WithdrawalForm } from '../hooks/AjoWithdrawals/useAjoWithdrawals';
-import { BANK_FIELDS, changeDescriber, type FormField, type FormSection } from './applicationFields';
+import { BANK_FIELDS, BRANCH_HISTORY_LABELS, changeDescriber, type FormField, type FormSection } from './applicationFields';
 
 /** One description of the withdrawal form: used by the form, the details page and the history. */
 export const WITHDRAWAL_SECTIONS: FormSection<keyof WithdrawalForm>[] = [
@@ -42,7 +42,8 @@ export const WITHDRAWAL_HISTORY_LABELS: Record<string, string> = {
   submitted: 'Submitted by the branch',
   resubmitted: 'Corrected and resubmitted',
   edited: 'Edited',
-  approved: 'Approved by Head Office',
+  ...BRANCH_HISTORY_LABELS,
+  approved: 'Final approval given (Head Office)',
   rejected: 'Rejected by Head Office',
   completed: 'Payment to the client confirmed',
 };

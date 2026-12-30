@@ -1,7 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import axiosInstance from '../../instance/axiosInstance';
 
-export type RecycleBinType = 'loan' | 'ajo';
+export type RecycleBinType = 'loan' | 'ajo' | 'reg';
 
 /** A deleted client. Holds every saved field; only the shared ones are typed. */
 export interface DeletedRecord {

@@ -27,6 +27,13 @@ export const BANK_FIELDS: FormField[] = [
   { key: 'bankName', label: 'Bank Name', type: 'text' },
 ];
 
+export const BRANCH_HISTORY_LABELS: Record<string, string> = {
+  branch_approved: 'Approved by the Branch Manager',
+  branch_approved_on_behalf: 'Approved by Head Office on behalf of the Branch Manager',
+  branch_rejected: 'Rejected at the branch',
+  branch_rejected_on_behalf: 'Rejected at the branch by a Head Office officer',
+};
+
 export const money = (value: number) =>
   `${value < 0 ? '-' : ''}₦${Math.abs(value).toLocaleString('en-NG', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 

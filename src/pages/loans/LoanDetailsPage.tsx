@@ -9,6 +9,9 @@ import { HistoryTimeline } from '../../components/applications/HistoryTimeline';
 import { RejectDialog } from '../../components/applications/RejectDialog';
 import { LoanSections } from '../../components/loans/LoanSections';
 import { LoanStatusTag } from '../../components/loans/LoanStatusTag';
+import { DownloadButton } from '../../components/downloads/DownloadButton';
+import { useGetMe } from '../../hooks/Auth/useGetMe';
+import { LOAN_EXPORT } from '../../utils/downloads';
 import { money, showDay } from '../../utils/applicationFields';
 import { describeLoanChange, HISTORY_LABELS } from '../../utils/loanFields';
 
@@ -18,11 +21,14 @@ const when = (value?: string) => (value ? new Date(value).toLocaleString() : '-'
 const Details: React.FC<{ application: LoanApplication }> = ({ application }) => {
   const navigate = useNavigate();
   const act = useLoanAction();
+  const { data: me } = useGetMe();
   const [dialog, setDialog] = useState<'reject' | 'disburse' | null>(null);
   const [paidOn, setPaidOn] = useState(dayjs());
 
   const { status, actions } = application;
-  const atBranch = status === 'awaiting_branch';
+  const atBranch = me?.data?.role === 'BR';
+  // Head Office may finish the approval without waiting: the first approval is then recorded on the manager's behalf.
+  const onBehalf = !application.branchApprovedAt;
   const can = (action: LoanAction) => actions.includes(action);
 
   const run = async (action: Exclude<LoanAction, 'edit'>, done: string, extra: { reason?: string; disbursementDate?: string } = {}) => {
@@ -37,7 +43,7 @@ const Details: React.FC<{ application: LoanApplication }> = ({ application }) =>
 
   const progress = [
     ['Submitted', application.submittedBy?.name, application.submittedAt],
-    ['First Approval (Branch)', application.branchApprovedBy?.name, application.branchApprovedAt],
+    [application.branchApprovedOnBehalf ? 'Branch Approval (Head Office, on behalf of the BM)' : 'Branch Manager Approval', application.branchApprovedBy?.name, application.branchApprovedAt],
     ['Final Approval (Head Office)', application.approvedBy?.name, application.approvedAt],
     ['Disbursement Confirmed', application.disbursedBy?.name, application.disbursedAt],
   ];
@@ -57,22 +63,30 @@ const Details: React.FC<{ application: LoanApplication }> = ({ application }) =>
           </Col>
           <Col>
             <Space wrap>
+              <DownloadButton spec={LOAN_EXPORT} id={application._id} />
               {can('edit') && <Button icon={<EditOutlined />} onClick={() => navigate(`/app/loans/${application._id}/edit`)}>Edit</Button>}
               {can('reject') && <Button danger icon={<CloseOutlined />} onClick={() => setDialog('reject')}>Reject</Button>}
               {can('approve') && (
                 <Popconfirm
-                  title={atBranch ? 'Give the first approval?' : 'Give the final approval?'}
-                  description={atBranch ? 'The application will go to Head Office.' : 'The loan will be ready for disbursement.'}
+                  title={atBranch ? 'Approve this application?' : onBehalf ? 'Approve on behalf of the Branch Manager and give the final approval?' : 'Give the final approval?'}
+                  description={(
+                    <div style={{ maxWidth: 340 }}>
+                      {atBranch
+                        ? 'Your approval will be recorded. Head Office gives the final approval.'
+                        : `${onBehalf ? 'The Branch Manager has not approved yet. Both approvals will be recorded in your name. ' : ''}The loan will be ready for disbursement.`}
+                    </div>
+                  )}
                   okText="Yes, Approve"
-                  onConfirm={() => run('approve', atBranch ? 'Approved and sent to Head Office' : 'Loan approved')}
+                  placement="bottomRight"
+                  onConfirm={() => run('approve', atBranch ? 'Branch approval recorded' : 'Loan approved')}
                 >
-                  <Button type="primary" icon={<CheckOutlined />} loading={act.isPending}>{atBranch ? 'Give First Approval' : 'Give Final Approval'}</Button>
+                  <Button type="primary" icon={<CheckOutlined />} loading={act.isPending}>{atBranch ? 'Approve' : onBehalf ? 'Approve for BM and Finalise' : 'Give Final Approval'}</Button>
                 </Popconfirm>
               )}
               {can('resubmit') && (
                 <Popconfirm
                   title="Resubmit this application?"
-                  description="It will go through both approvals again."
+                  description="The Branch Manager and Head Office will review it again."
                   okText="Yes, Resubmit"
                   onConfirm={() => run('resubmit', 'Application resubmitted')}
                 >
@@ -95,8 +109,8 @@ const Details: React.FC<{ application: LoanApplication }> = ({ application }) =>
           description={`${application.rejectedBy?.name || 'Unknown user'}, ${when(application.rejectedAt)}`}
         />
       )}
-      {atBranch && application.submittedByMe && (
-        <Alert type="info" showIcon message="You submitted this application, so another authorised user of the branch must give the first approval." />
+      {application.needsAnotherApprover && (
+        <Alert type="info" showIcon message="You submitted this application, so another authorised user must approve it." />
       )}
 
       <Card size="small" title="Progress">
